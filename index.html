@@ -1,0 +1,2310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bali Mars App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="lib/tesseract.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<style>
+  /* Tokens: a dark control room. One bold element per screen: the scan bed on New candidate, the stage track on the dashboard. */
+  :root {
+    color-scheme: dark;
+    --bg:#101A4A; --surface:#1A2560; --surface-2:#23307A; --field:#141E55; --line:#3A4AA0; --line-soft:#2B3884;
+    --ink:#F4F6FF; --muted:#B9C2F2; --faint:#8F9AD2;
+    --stage:#141E58; --stage-2:#1F2B70; --stage-line:#4253AE; --beam:#5CF0FF; --beam-rgb:92,240,255;
+    --primary:#6E75FF; --primary-hi:#8E94FF;
+    --good:#62F5B8; --good-bg:rgba(98,245,184,.14); --warn:#FFD27A; --warn-bg:rgba(255,210,122,.14); --bad:#FF8E9B; --bad-bg:rgba(255,142,155,.15); --info:#D2D5FF; --info-bg:rgba(110,117,255,.22);
+    --strong:#FFFFFF; --ink-2:#E6EAFF; --ink-3:#BCC5F2; --readout-bg:#0B1240; --readout-ink:#A8F4FF;
+    --pill-on:#3443A0; --dot:#6573B0; --hover-line:#6474D0; --mark-line:#A8B3F0;
+    --msg-info:#2A388A; --msg-good:#12524C; --msg-warn:#5A4720; --msg-bad:#622637; --msg-good-ink:#A8F7D4; --msg-warn-ink:#FFE1A3; --msg-bad-ink:#FFC2C9;
+    --top-bg:rgba(16,26,74,.92); --drop-bg:rgba(16,26,74,.9); --overlay:rgba(6,10,34,.6); --grid-dot:rgba(150,170,255,.2);
+    --glow:0 0 0 1px rgba(92,240,255,.12), 0 0 34px -10px rgba(92,240,255,.45);
+    --display:"Space Grotesk", "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    --body:"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --mono:"Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg:#EEF2FF; --surface:#FFFFFF; --surface-2:#F2F4FF; --field:#FFFFFF; --line:#C9D1F4; --line-soft:#DEE3FA;
+    --ink:#121838; --muted:#4D5885; --faint:#6F79A6;
+    --stage:#FFFFFF; --stage-2:#EDF0FF; --stage-line:#BFC9F2; --beam:#0BB4D6; --beam-rgb:11,180,214;
+    --primary:#4E55F2; --primary-hi:#3D44E0;
+    --good:#0C9A66; --good-bg:rgba(12,154,102,.1); --warn:#A86A0E; --warn-bg:rgba(230,160,40,.14); --bad:#D3344D; --bad-bg:rgba(211,52,77,.09); --info:#3C42C8; --info-bg:rgba(78,85,242,.1);
+    --strong:#0B1033; --ink-2:#232C5A; --ink-3:#4D5885; --readout-bg:#F2F6FF; --readout-ink:#0A6F88;
+    --pill-on:#DDE1FF; --dot:#AEB6DA; --hover-line:#8F9BE0; --mark-line:#4E55F2;
+    --msg-info:#E4E7FF; --msg-good:#DDF7EC; --msg-warn:#FFF1D6; --msg-bad:#FFE3E7; --msg-good-ink:#0A6E49; --msg-warn-ink:#7A4D06; --msg-bad-ink:#A3213A;
+    --top-bg:rgba(255,255,255,.92); --drop-bg:rgba(238,242,255,.92); --overlay:rgba(18,24,56,.3); --grid-dot:rgba(78,85,242,.13);
+    --glow:0 0 0 1px rgba(11,180,214,.15), 0 18px 40px -24px rgba(60,70,200,.35);
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--body); color:var(--ink); font-size:15px; line-height:1.45; min-height:100vh;
+         background:var(--bg) radial-gradient(var(--grid-dot) 1px, transparent 1.2px) 0 0 / 22px 22px; }
+  :focus-visible { outline:2px solid var(--beam); outline-offset:2px; }
+  .hide { display:none !important; }
+  a { color:var(--beam); }
+
+  /* Header */
+  .top { display:flex; align-items:center; gap:18px; padding:12px 28px; background:var(--top-bg); border-bottom:1px solid var(--line); flex-wrap:wrap; position:sticky; top:0; z-index:5; backdrop-filter:blur(6px); }
+  .brand { display:flex; align-items:center; gap:12px; }
+  .mark { width:34px; height:34px; border-radius:9px; background:var(--stage-2); border:1px solid var(--stage-line); position:relative; overflow:hidden; }
+  .mark::before { content:""; position:absolute; left:7px; right:7px; top:8px; bottom:8px; border:2px solid var(--mark-line); border-radius:3px; }
+  .mark::after { content:""; position:absolute; left:4px; right:4px; top:15px; height:2px; background:var(--beam); box-shadow:0 0 8px var(--beam); }
+  .brand h1 { font-family:var(--display); font-size:20px; font-weight:600; margin:0; letter-spacing:-.01em; }
+  .brand small { display:block; color:var(--muted); font-size:13px; }
+  .nav { display:flex; gap:2px; margin-left:22px; }
+  .nav button { font:500 15px var(--body); color:var(--muted); background:none; border:0; padding:9px 14px; cursor:pointer; position:relative; border-radius:8px; }
+  .nav button:hover { color:var(--ink); }
+  .nav button[aria-selected="true"] { color:var(--strong); }
+  .nav button[aria-selected="true"]::after { content:""; position:absolute; left:12px; right:12px; bottom:-13px; height:2px; background:var(--beam); box-shadow:0 0 10px var(--beam); }
+  .nav .badge { display:inline-block; min-width:20px; padding:0 6px; margin-left:6px; border-radius:10px; background:var(--bad); color:#2A0710; font:600 12px/18px var(--body); text-align:center; }
+  .folder { margin-left:auto; display:flex; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
+  .folder b { color:var(--ink); }
+
+  main { max-width:1320px; margin:0 auto; padding:22px 28px 40px; }
+  .layout { display:grid; grid-template-columns:minmax(340px, 5fr) minmax(400px, 6fr); gap:22px; align-items:start; }
+  @media (max-width: 980px) { .layout { grid-template-columns:1fr; } .nav { margin-left:0; } }
+
+  /* Buttons and fields */
+  .btn { font:500 14px var(--body); padding:9px 15px; border-radius:9px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+  .btn:hover { border-color:var(--hover-line); }
+  .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; box-shadow:0 0 0 1px rgba(118,124,255,.3), 0 6px 18px -8px rgba(90,97,255,.9); }
+  .btn.primary:hover { background:var(--primary-hi); }
+  .btn.ghost-dark { background:transparent; color:var(--ink-2); border-color:var(--stage-line); }
+  .btn.ghost-dark:hover { border-color:var(--hover-line); }
+  .btn.small { padding:5px 10px; font-size:13px; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  label { display:block; font-size:13px; color:var(--muted); margin:0 0 4px; }
+  input, select, textarea { width:100%; font:15px var(--body); color:var(--ink); padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--field); }
+  input::placeholder, textarea::placeholder { color:var(--faint); }
+  input:focus, select:focus, textarea:focus { border-color:var(--hover-line); outline:none; box-shadow:0 0 0 3px rgba(var(--beam-rgb),.15); }
+  textarea { min-height:70px; resize:vertical; }
+  input.okv { border-color:rgba(79,224,163,.6); background:rgba(79,224,163,.07); }
+  input.badv { border-color:rgba(255,130,144,.7); background:rgba(255,130,144,.07); }
+
+  /* The scanning stage */
+  .stage { background:var(--stage); color:var(--ink-2); border-radius:16px; padding:16px; border:1px solid var(--stage-line); box-shadow:0 0 0 1px rgba(var(--beam-rgb),.05), 0 24px 60px -30px rgba(var(--beam-rgb),.35); }
+  .modes { display:flex; background:var(--stage-2); border-radius:10px; padding:4px; gap:4px; margin-bottom:12px; }
+  .modes button { flex:1; font:500 14px var(--body); color:var(--ink-3); background:none; border:0; padding:8px; border-radius:7px; cursor:pointer; }
+  .modes button[aria-pressed="true"] { background:var(--pill-on); color:var(--strong); }
+  .modes button .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--dot); margin-right:6px; vertical-align:1px; }
+  .modes button.has .dot { background:var(--good); box-shadow:0 0 6px var(--good); }
+  .bed { position:relative; min-height:300px; border:1px dashed var(--stage-line); border-radius:12px; display:flex; align-items:center; justify-content:center; text-align:center; overflow:hidden;
+         background-image:linear-gradient(var(--stage-2) 1px, transparent 1px), linear-gradient(90deg, var(--stage-2) 1px, transparent 1px); background-size:24px 24px; }
+  .bed::before, .bed::after { content:""; position:absolute; width:22px; height:22px; border:2px solid var(--beam); opacity:.7; pointer-events:none; }
+  .bed::before { left:10px; top:10px; border-right:0; border-bottom:0; border-radius:6px 0 0 0; }
+  .bed::after { right:10px; bottom:10px; border-left:0; border-top:0; border-radius:0 0 6px 0; }
+  .bed.over { border-color:var(--beam); }
+  .bed canvas, .bed video { max-width:100%; max-height:440px; display:block; border-radius:6px; }
+  .bed .hint { color:var(--ink-3); padding:24px; }
+  .bed .hint strong { display:block; font-family:var(--display); font-size:19px; font-weight:500; color:var(--strong); margin-bottom:6px; }
+  .beam { position:absolute; left:0; right:0; height:3px; background:var(--beam); box-shadow:0 0 18px 4px rgba(var(--beam-rgb),.55); top:0; display:none; }
+  .bed.scanning .beam { display:block; animation:sweep 1.6s ease-in-out infinite alternate; }
+  .bed.scanning canvas { filter:saturate(.6) brightness(.9); }
+  @keyframes sweep { from { top:4%; } to { top:96%; } }
+  @media (prefers-reduced-motion: reduce) { .bed.scanning .beam { animation:none; top:50%; } }
+  .stage .row { margin-top:12px; }
+  .stage .fmt { margin-left:auto; display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-3); }
+  .stage .fmt select { width:auto; background:var(--stage-2); color:var(--strong); border-color:var(--stage-line); padding:6px 8px; }
+  .readout { margin-top:12px; background:var(--readout-bg); border:1px solid var(--stage-line); border-radius:10px; padding:10px 12px; font-family:var(--mono); font-size:12.5px; color:var(--readout-ink); white-space:pre; overflow-x:auto; }
+  .stage-msg { margin-top:12px; font-size:14px; border-radius:9px; padding:10px 12px; display:none; }
+  .stage-msg.show { display:block; }
+  .stage-msg.info { background:var(--msg-info); color:var(--ink-2); }
+  .stage-msg.good { background:var(--msg-good); color:var(--msg-good-ink); }
+  .stage-msg.warn { background:var(--msg-warn); color:var(--msg-warn-ink); }
+  .stage-msg.bad { background:var(--msg-bad); color:var(--msg-bad-ink); }
+  .fine { font-size:13px; color:var(--ink-3); margin:12px 2px 0; }
+
+  /* Panels */
+  .sheet { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:20px 22px; }
+  .who { display:flex; gap:16px; align-items:center; padding-bottom:16px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  .avatar { width:72px; height:92px; border-radius:10px; background:var(--field); border:1px solid var(--line); overflow:hidden; flex:none; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:12px; text-align:center; }
+  .avatar img { width:100%; height:100%; object-fit:cover; }
+  .who h2 { font-family:var(--display); font-size:24px; font-weight:600; margin:0; letter-spacing:-.01em; line-height:1.15; }
+  .who p { margin:4px 0 0; color:var(--muted); font-size:14px; }
+  fieldset { border:0; padding:0; margin:16px 0 0; }
+  legend { font-family:var(--display); font-weight:600; font-size:16px; padding:0; margin-bottom:10px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px 14px; }
+  .grid2 .full, .grid4 .full { grid-column:1 / -1; }
+  @media (max-width: 560px) { .grid2, .grid4 { grid-template-columns:1fr; } }
+  .msg { font-size:14px; border-radius:9px; padding:10px 12px; margin-top:12px; display:none; }
+  .msg.show { display:block; }
+  .msg.info { background:var(--info-bg); color:var(--info); }
+  .msg.good { background:var(--good-bg); color:var(--good); }
+  .msg.warn { background:var(--warn-bg); color:var(--warn); }
+  .msg.bad { background:var(--bad-bg); color:var(--bad); }
+  .msg b, .msg a { color:inherit; }
+  .savebar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+  .check { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink); margin:0; }
+  .check input { width:auto; accent-color:var(--primary); }
+
+  /* Candidates tab */
+  .people { max-height:600px; overflow:auto; margin-top:10px; border:1px solid var(--line); border-radius:10px; }
+  .people button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; font:15px var(--body); color:var(--ink); background:transparent; border:0; border-bottom:1px solid var(--line-soft); padding:9px 12px; cursor:pointer; }
+  .people button:hover { background:var(--surface-2); }
+  .people button[aria-current="true"] { background:var(--info-bg); color:var(--strong); font-weight:600; box-shadow:inset 2px 0 0 var(--beam); }
+  .people .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip { display:inline-block; font:500 12px/20px var(--body); padding:0 8px; border-radius:10px; background:var(--surface-2); color:var(--muted); border:1px solid var(--line); white-space:nowrap; }
+  .alert-dot { width:8px; height:8px; border-radius:50%; background:var(--bad); box-shadow:0 0 6px var(--bad); flex:none; }
+  .alert-dot.warn { background:var(--warn); box-shadow:0 0 6px var(--warn); }
+  .count { font-size:13px; color:var(--muted); margin-top:8px; }
+  .files { list-style:none; padding:0; margin:8px 0 0; border:1px solid var(--line); border-radius:10px; max-height:240px; overflow:auto; }
+  .files li { display:flex; gap:10px; align-items:center; padding:7px 12px; border-bottom:1px solid var(--line-soft); font-size:14px; }
+  .files li:last-child { border-bottom:0; }
+  .files input { width:auto; accent-color:var(--primary); }
+  .panel { border-top:1px solid var(--line); margin-top:18px; padding-top:16px; }
+  .panel h3 { font-family:var(--display); font-size:17px; font-weight:600; margin:0 0 10px; }
+  .docs { display:flex; flex-wrap:wrap; gap:6px; }
+  .doc { font:500 13px/1 var(--body); padding:7px 10px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--faint); cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .doc::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .doc.have { color:var(--good); border-color:rgba(79,224,163,.35); background:var(--good-bg); cursor:default; }
+  .doc.need { color:var(--bad); border-color:rgba(255,130,144,.45); background:var(--bad-bg); }
+  .doc.later { border-style:dashed; }
+  .stagebar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .stagebar select { width:auto; min-width:180px; }
+  .help { max-width:760px; }
+  .help h2, .help h3 { font-family:var(--display); font-weight:600; }
+  .help li { margin:6px 0; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid var(--hover-line); border-top-color:var(--beam); border-radius:50%; animation:s 1s linear infinite; vertical-align:-2px; margin-right:6px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  .camwrap { margin-top:10px; }
+  .camwrap video { width:100%; border-radius:10px; background:#000; }
+
+  /* Dashboard */
+  .dash-head { display:flex; align-items:end; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .dash-head h2 { font-family:var(--display); font-size:28px; font-weight:600; margin:0; letter-spacing:-.015em; }
+  .dash-head p { margin:4px 0 0; color:var(--muted); }
+  .dash-head .row { margin-left:auto; }
+  .track { background:var(--stage); border:1px solid var(--stage-line); border-radius:16px; padding:22px 22px 18px; box-shadow:0 24px 60px -34px rgba(var(--beam-rgb),.4); }
+  .track ol { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(8, 1fr); position:relative; }
+  .track ol::before { content:""; position:absolute; left:6%; right:6%; top:47px; height:2px; background:linear-gradient(90deg, var(--stage-line), var(--beam) 50%, var(--stage-line)); opacity:.8; }
+  .track li { text-align:center; position:relative; }
+  .track button { all:unset; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; width:100%; padding:2px 2px 6px; border-radius:10px; }
+  .track button:focus-visible { outline:2px solid var(--beam); }
+  .track button:hover .node { border-color:var(--beam); }
+  .track .n { font:600 30px/1 var(--display); color:var(--strong); letter-spacing:-.02em; }
+  .track .node { width:16px; height:16px; border-radius:50%; background:var(--stage); border:2px solid var(--stage-line); margin:4px 0 2px; }
+  .track li.has .node { background:var(--beam); border-color:var(--beam); box-shadow:0 0 12px var(--beam); }
+  .track li.has .n { color:var(--beam); }
+  .track .lbl { font-size:13px; color:var(--ink-3); }
+  .track .off { display:flex; gap:14px; margin-top:16px; padding-top:12px; border-top:1px solid var(--stage-line); font-size:13px; color:var(--ink-3); flex-wrap:wrap; }
+  .track .off button { all:unset; cursor:pointer; color:var(--ink-2); text-decoration:underline; text-decoration-color:var(--stage-line); text-underline-offset:3px; }
+  @media (max-width: 900px) { .track ol { grid-template-columns:repeat(4, 1fr); row-gap:16px; } .track ol::before { display:none; } }
+  .dash-grid { display:grid; grid-template-columns:3fr 2fr; gap:22px; margin-top:22px; align-items:start; }
+  @media (max-width: 980px) { .dash-grid { grid-template-columns:1fr; } }
+  .alerts { list-style:none; margin:0; padding:0; }
+  .alerts li { display:flex; gap:12px; align-items:center; padding:11px 2px; border-bottom:1px solid var(--line-soft); }
+  .alerts li:last-child { border-bottom:0; }
+  .alerts .what { flex:1; min-width:0; }
+  .alerts .what b { display:block; font-weight:600; }
+  .alerts .what span { color:var(--muted); font-size:14px; }
+  .alerts .sev { width:4px; align-self:stretch; border-radius:2px; background:var(--warn); flex:none; }
+  .alerts .sev.bad { background:var(--bad); box-shadow:0 0 8px var(--bad); }
+  .alerts .sev.info { background:var(--beam); }
+  .empty { color:var(--muted); padding:8px 0; }
+  .progress { height:3px; background:var(--line-soft); border-radius:2px; overflow:hidden; margin-top:10px; }
+  .progress i { display:block; height:100%; width:0; background:var(--beam); box-shadow:0 0 8px var(--beam); transition:width .2s; }
+
+  /* v5: bigger touch targets, sub tabs, payments, notes, search, toast, language */
+  .btn { min-height:42px; padding:10px 18px; font-size:15px; border-radius:10px; }
+  .btn.small { min-height:34px; padding:6px 12px; font-size:13px; }
+  input, select { min-height:42px; }
+  .tools { display:flex; align-items:center; gap:10px; margin-left:auto; }
+  .tools + .folder { margin-left:0; }
+  .qs-btn { color:var(--muted); min-width:190px; justify-content:flex-start; }
+  .qs-btn kbd { margin-left:auto; font:500 11px var(--body); color:var(--faint); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+  .qs-ico { width:13px; height:13px; border:2px solid var(--muted); border-radius:50%; position:relative; flex:none; }
+  .qs-ico::after { content:""; position:absolute; width:6px; height:2px; background:var(--muted); right:-6px; bottom:-3px; transform:rotate(45deg); }
+  .lang { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .lang button { font:600 13px var(--body); background:transparent; color:var(--muted); border:0; padding:0 12px; min-height:40px; cursor:pointer; }
+  .lang button[aria-pressed="true"] { background:var(--info-bg); color:var(--strong); box-shadow:inset 0 -2px 0 var(--beam); }
+  .subtabs { display:flex; gap:4px; margin:16px 0 0; background:var(--field); border:1px solid var(--line); border-radius:12px; padding:4px; overflow-x:auto; }
+  .subtabs button { flex:1; font:500 14px var(--body); color:var(--muted); background:none; border:0; padding:10px 12px; border-radius:9px; cursor:pointer; white-space:nowrap; }
+  .subtabs button:hover { color:var(--ink); }
+  .subtabs button[aria-selected="true"] { background:var(--surface-2); color:var(--strong); box-shadow:inset 0 -2px 0 var(--beam), 0 0 0 1px var(--line); }
+  .subtabs .badge { display:inline-block; min-width:18px; padding:0 5px; margin-left:6px; border-radius:9px; background:var(--bad); color:#2A0710; font:600 11px/17px var(--body); }
+  .panel.first { border-top:0; margin-top:6px; }
+  .cand { position:relative; }
+  .dropzone { position:absolute; inset:0; z-index:4; border-radius:16px; border:2px dashed var(--beam); background:var(--drop-bg); display:flex; align-items:center; justify-content:center; text-align:center; pointer-events:none; }
+  .dropzone strong { display:block; font:600 22px var(--display); color:var(--strong); }
+  .dropzone span { color:var(--muted); }
+  .readonly { min-height:42px; display:flex; align-items:center; padding:0 10px; border:1px dashed var(--line); border-radius:8px; color:var(--ink); }
+  .paybox { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .paybox .k { background:var(--field); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .paybox .k span { display:block; font-size:13px; color:var(--muted); }
+  .paybox .k b { font:600 19px/1.2 var(--display); letter-spacing:-.01em; }
+  .paybox .k.good b { color:var(--good); } .paybox .k.bad b { color:var(--bad); } .paybox .k.warn b { color:var(--warn); }
+  .paybox .bar { grid-column:1 / -1; height:8px; border-radius:4px; background:var(--line-soft); overflow:hidden; }
+  .paybox .bar i { display:block; height:100%; background:linear-gradient(90deg, var(--primary), var(--beam)); box-shadow:0 0 10px var(--beam); }
+  @media (max-width: 560px) { .paybox { grid-template-columns:1fr; } }
+  .sched { list-style:none; margin:12px 0 0; padding:0; }
+  .sched li { display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line-soft); font-size:14px; }
+  .sched li:last-child { border-bottom:0; }
+  .sched .when { width:96px; color:var(--muted); flex:none; }
+  .sched .lbl { flex:1; }
+  .sched .amt { font-variant-numeric:tabular-nums; }
+  .tag { font:500 12px/20px var(--body); padding:0 8px; border-radius:10px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+  .tag.paid { color:var(--good); border-color:rgba(79,224,163,.35); background:var(--good-bg); }
+  .tag.late { color:var(--bad); border-color:rgba(255,130,144,.45); background:var(--bad-bg); }
+  .tag.soon { color:var(--warn); border-color:rgba(255,200,103,.4); background:var(--warn-bg); }
+  .stars { display:flex; gap:4px; min-height:42px; align-items:center; }
+  .stars button { width:36px; height:36px; border-radius:8px; border:1px solid var(--line); background:var(--field); color:var(--faint); font-size:19px; line-height:1; cursor:pointer; }
+  .stars button.on { color:var(--warn); border-color:rgba(255,200,103,.45); background:var(--warn-bg); text-shadow:0 0 8px rgba(255,200,103,.6); }
+  .ticked { font-size:14px; color:var(--muted); background:var(--field); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:12px; }
+  .money-row { display:flex; justify-content:space-between; gap:10px; padding:6px 0; font-size:14px; border-bottom:1px solid var(--line-soft); }
+  .money-row:last-child { border-bottom:0; }
+  .money-row b { font-variant-numeric:tabular-nums; }
+  .qs { position:fixed; inset:0; z-index:20; background:var(--overlay); backdrop-filter:blur(3px); display:flex; justify-content:center; align-items:flex-start; padding-top:12vh; }
+  .qs-box { width:min(640px, 92vw); background:var(--surface); border:1px solid var(--stage-line); border-radius:16px; box-shadow:0 30px 80px -30px rgba(var(--beam-rgb),.45); overflow:hidden; }
+  .qs-box input { border:0; border-bottom:1px solid var(--line); border-radius:0; font-size:18px; padding:16px 18px; min-height:56px; background:transparent; box-shadow:none; }
+  .qs-box ul { list-style:none; margin:0; padding:6px; max-height:52vh; overflow:auto; }
+  .qs-box li { display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:10px; cursor:pointer; }
+  .qs-box li .nm { flex:1; font-weight:500; }
+  .qs-box li .sub { color:var(--muted); font-size:13px; }
+  .qs-box li[aria-selected="true"] { background:var(--info-bg); box-shadow:inset 2px 0 0 var(--beam); }
+  .qs-foot { margin:0; padding:8px 18px 12px; font-size:12px; color:var(--faint); border-top:1px solid var(--line-soft); }
+  .toast { position:fixed; right:22px; bottom:22px; z-index:30; max-width:420px; padding:12px 16px; border-radius:12px; font-size:14px; background:var(--surface-2); border:1px solid var(--line); color:var(--ink); box-shadow:0 20px 50px -20px rgba(0,0,0,.8); opacity:0; transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+  .toast.on { opacity:1; transform:none; }
+  .toast.good { border-color:rgba(79,224,163,.5); box-shadow:0 0 0 1px rgba(79,224,163,.15), 0 20px 50px -20px rgba(79,224,163,.4); }
+  .toast.bad { border-color:rgba(255,130,144,.6); }
+  @media (prefers-reduced-motion: reduce) { .toast { transition:none; } }
+  html[lang="id"] .en-only { display:none !important; } html:not([lang="id"]) .id-only { display:none !important; }
+  @media (max-width: 1180px) { .qs-btn span:not(.qs-ico), .qs-btn kbd { display:none; } .qs-btn { min-width:0; } }
+  .card, .sheet, .stage, .track { box-shadow:var(--glow); }
+  .nav button[aria-selected="true"], .track .n { text-shadow:0 0 14px rgba(var(--beam-rgb),.55); }
+  html[data-theme="light"] .nav button[aria-selected="true"], html[data-theme="light"] .track .n { text-shadow:none; }
+  .theme-btn { min-height:40px; padding:0 12px; display:inline-flex; align-items:center; gap:7px; }
+  .theme-btn .sun { width:14px; height:14px; border-radius:50%; background:var(--warn); box-shadow:0 0 8px var(--warn); }
+  html[data-theme="light"] .theme-btn .sun { background:#3D44E0; box-shadow:inset -4px -2px 0 0 #fff; }
+  html[data-theme="light"] .nav .badge, html[data-theme="light"] .subtabs .badge { color:#fff; }
+</style>
+<script>try{if(localStorage.getItem("bm-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#101A4A">
+<link rel="icon" href="icon-192.png">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><div class="mark" aria-hidden="true"></div>
+    <div><h1>Bali Mars App</h1><small>Candidate passports and documents, straight to OneDrive</small></div></div>
+  <nav class="nav" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="dash">Dashboard<span class="badge hide" id="navBadge"></span></button>
+    <button role="tab" aria-selected="false" data-tab="new">New candidate</button>
+    <button role="tab" aria-selected="false" data-tab="people">Candidates</button>
+    <button role="tab" aria-selected="false" data-tab="help">How it works</button>
+  </nav>
+  <div class="tools"><button class="btn qs-btn" id="qsOpen" title="Find a candidate (Ctrl+K)"><span class="qs-ico" aria-hidden="true"></span><span>Search</span><kbd>Ctrl K</kbd></button><button class="btn theme-btn" id="themeBtn" title="Switch between bright dark and light"><span class="sun" aria-hidden="true"></span><span id="themeLbl">Light</span></button><div class="lang" role="group" aria-label="Language"><button id="langEn" aria-pressed="true">EN</button><button id="langId" aria-pressed="false">ID</button></div></div>
+  <div class="folder"><span id="folderLabel">No folder chosen yet</span><button class="btn" id="pickFolder">Choose OneDrive folder</button></div>
+</header>
+
+<main>
+  <div id="unsupported" class="msg bad">This browser can't save into folders. Open this file in Microsoft Edge or Google Chrome on your PC.</div>
+  <div id="folderMsg" class="msg info show">Start by choosing your <b>CV &amp; DATA KANDIDAT</b> folder (OneDrive, then DOKUMEN UMUM (DISORTIR), then CV &amp; DATA KANDIDAT). The app remembers it next time.</div>
+
+  <!-- DASHBOARD -->
+  <section id="tab-dash">
+    <div class="dash-head">
+      <div><h2 id="dashTitle">Your candidates</h2><p id="dashSub">Choose the OneDrive folder to see where everyone stands.</p></div>
+      <div class="row"><button class="btn" id="dashRefresh">Refresh</button><button class="btn primary" id="dashNew">Add a candidate</button></div>
+    </div>
+    <div class="track" aria-label="Candidates at each stage">
+      <ol id="track"></ol>
+      <div class="off" id="trackOff"></div>
+      <div class="progress hide" id="dashProg"><i></i></div>
+    </div>
+    <div class="dash-grid">
+      <div class="sheet">
+        <h3 style="font-family:var(--display);font-size:18px;margin:0 0 4px">Needs you</h3>
+        <p class="count" style="margin:0 0 6px" id="needsSub">Passports, flights, payments and missing documents, most urgent first.</p>
+        <ul class="alerts" id="needs"><li class="empty">Nothing to show yet.</li></ul>
+      </div>
+      <div class="sheet">
+        <h3 style="font-family:var(--display);font-size:18px;margin:0 0 4px">Flying soon</h3>
+        <p class="count" style="margin:0 0 6px">Flight dates in the next 30 days.</p>
+        <ul class="alerts" id="flying"><li class="empty">No flights in the next 30 days.</li></ul>
+        <div class="panel">
+          <h3>Payments</h3>
+          <div id="money"><span class="empty">No payment plans yet. Add one on a candidate's Payments tab.</span></div>
+        </div>
+        <div class="panel">
+          <h3>Destinations</h3>
+          <div class="docs" id="dests"><span class="empty">No destinations yet.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NEW CANDIDATE -->
+  <section id="tab-new" class="hide">
+    <div class="layout">
+      <div class="stage">
+        <div class="modes" role="group" aria-label="What are you scanning">
+          <button id="modePassport" aria-pressed="true"><span class="dot"></span>Passport</button>
+          <button id="modePhoto" aria-pressed="false"><span class="dot"></span>Candidate photo</button>
+        </div>
+        <div class="bed" id="bed">
+          <div class="hint" id="hint"><strong id="hintTitle">Scan the passport photo page</strong>
+            <span id="hintText">Drop a scan here, paste it with Ctrl+V, or use the buttons below. JPG, PNG and PDF all work.</span></div>
+          <canvas id="preview" class="hide"></canvas>
+          <video id="video" class="hide" autoplay playsinline muted></video>
+          <div class="beam" aria-hidden="true"></div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*,application/pdf" class="hide">
+        <div class="row">
+          <button class="btn ghost-dark" id="pickFile">Choose file</button>
+          <button class="btn primary hide" id="scanBtn">Scan</button>
+          <button class="btn ghost-dark" id="fromScanner" title="Picks up the newest scan from the folder your scanner saves to">From scanner</button>
+          <button class="btn ghost-dark" id="useCam">Use camera</button>
+          <button class="btn primary hide" id="snap">Take photo</button>
+          <button class="btn ghost-dark" id="rotL" disabled aria-label="Rotate left">↺</button>
+          <button class="btn ghost-dark" id="rotR" disabled aria-label="Rotate right">↻</button>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="readBtn" disabled>Read passport</button>
+          <button class="btn ghost-dark" id="clearBtn" disabled>Remove this scan</button>
+          <div class="fmt"><label for="fmt" style="margin:0;color:inherit">Save scans as</label>
+            <select id="fmt"><option value="jpg">Image (JPG)</option><option value="pdf">PDF</option></select></div>
+        </div>
+        <div id="stageMsg" class="stage-msg"></div>
+        <div id="readout" class="readout hide" aria-label="Passport code read"></div>
+        <p class="fine" id="stageFine">The app reads the two lines of code at the bottom of the photo page, right here on your PC. Scans go only into your OneDrive folder.</p>
+      </div>
+
+      <div class="sheet">
+        <div class="who">
+          <div class="avatar" id="avatar">No photo yet</div>
+          <div><h2 id="whoName">New candidate</h2><p id="whoSub">Scan a passport to fill in the details.</p></div>
+        </div>
+
+        <fieldset><legend>Passport</legend>
+          <div class="grid2">
+            <div class="full"><label for="f_name">Full name, used for the folder name</label><input id="f_name" autocomplete="off"></div>
+            <div><label for="f_surname">Surname</label><input id="f_surname" autocomplete="off"></div>
+            <div><label for="f_given">Given names</label><input id="f_given" autocomplete="off"></div>
+            <div><label for="f_sex">Sex</label><select id="f_sex"><option value=""></option><option value="F">Female</option><option value="M">Male</option></select></div>
+            <div><label for="f_nat">Nationality</label><input id="f_nat"></div>
+            <div><label for="f_dob">Date of birth</label><input id="f_dob" type="date"></div>
+            <div><label for="f_pob">Place of birth</label><input id="f_pob"></div>
+            <div><label for="f_pno">Passport number</label><input id="f_pno" autocomplete="off"></div>
+            <div><label for="f_exp">Valid until</label><input id="f_exp" type="date"></div>
+            <div><label for="f_iss">Date of issue</label><input id="f_iss" type="date"></div>
+            <div><label for="f_office">Issuing office</label><input id="f_office"></div>
+          </div>
+          <div id="expMsg" class="msg"></div>
+        </fieldset>
+
+        <fieldset><legend>Contact</legend>
+          <div class="grid2">
+            <div><label for="f_phone">Phone or WhatsApp</label><input id="f_phone" inputmode="tel"></div>
+            <div><label for="f_email">Email</label><input id="f_email" type="email"></div>
+            <div><label for="f_rel">Religion</label><input id="f_rel"></div>
+            <div><label for="f_marital">Marital status</label><input id="f_marital" list="maritals"></div>
+            <div class="full"><label for="f_addr">Home address (alamat tempat tinggal)</label><input id="f_addr"></div>
+          </div>
+        </fieldset>
+
+        <fieldset><legend>Placement</legend>
+          <div class="grid2">
+            <div><label for="f_country">Destination country</label><input id="f_country" list="countries"></div>
+            <div><label for="f_company">Company</label><input id="f_company"></div>
+            <div><label for="f_sponsor">Sponsor</label><input id="f_sponsor"></div>
+            <div><label for="f_fly">Flight date</label><input id="f_fly" type="date"></div>
+            <div><label for="f_cstart">Contract start</label><input id="f_cstart" type="date"></div>
+            <div><label for="f_cmonths">Contract length (months)</label><input id="f_cmonths" type="number" min="1" max="120" placeholder="24"></div>
+            <div><label for="f_mandiri">Mandiri or ID</label><input id="f_mandiri"></div>
+            <div><label for="f_status">Stage</label><select id="f_status" class="stage-select"></select></div>
+            <div class="full"><label for="f_skills">Skills</label><input id="f_skills" placeholder="Balinese massage, reflexology, body scrub"></div>
+            <div class="full"><label for="f_xp">Experience</label><input id="f_xp" placeholder="3 years at a hotel spa in Ubud"></div>
+          </div>
+          <div class="grid4" style="margin-top:10px">
+            <div class="full" style="grid-column:span 2"><label for="f_lang">Languages</label><input id="f_lang" placeholder="Indonesian, English"></div>
+            <div><label for="f_height">Height (cm)</label><input id="f_height" inputmode="numeric"></div>
+            <div><label for="f_weight">Weight (kg)</label><input id="f_weight" inputmode="numeric"></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="full"><label for="f_notes">Notes</label><textarea id="f_notes"></textarea></div>
+          </div>
+        </fieldset>
+        <datalist id="countries"><option value="TURKEY">TURKEY</option><option value="DUBAI">DUBAI</option><option value="KUWAIT">KUWAIT</option><option value="ROMANIA">ROMANIA</option><option value="ARAB">ARAB</option><option value="QATAR">QATAR</option><option value="OMAN">OMAN</option><option value="MALDIVES">MALDIVES</option></datalist>
+        <datalist id="maritals"><option value="Single">Single</option><option value="Married">Married</option><option value="Divorced">Divorced</option><option value="Widowed">Widowed</option></datalist>
+
+        <div class="savebar">
+          <button class="btn primary" id="saveBtn">Save to OneDrive</button>
+          <label class="check"><input type="checkbox" id="makeProfile" checked> Profile PDF</label>
+          <label class="check"><input type="checkbox" id="makeEmployer" checked> Employer profile</label>
+          <button class="btn" id="printProfile">Print profile</button>
+          <button class="btn" id="shareNow" disabled>Share this candidate</button>
+          <button class="btn" id="nextBtn">Next candidate</button>
+        </div>
+        <div id="saveMsg" class="msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANDIDATES -->
+  <section id="tab-people" class="hide">
+    <div class="layout">
+      <div class="sheet">
+        <div class="grid2">
+          <div><label for="search">Find a candidate</label><input id="search" placeholder="Type part of the name" autocomplete="off"></div>
+          <div><label for="stageFilter">Stage</label><select id="stageFilter"><option value="">All stages</option></select></div>
+          <div class="full"><label for="countryFilter">Destination</label><select id="countryFilter"><option value="">All destinations</option></select></div>
+        </div>
+        <div class="count" id="count"></div>
+        <div class="people" id="people"></div>
+        <div class="row" style="margin-top:12px"><button class="btn" id="exportList">Download list for clients</button></div>
+        <p class="count">Saves the candidates shown above as an Excel list in your OneDrive folder, ready to send to a spa. It leaves out passport numbers, addresses and phone numbers.</p>
+        <div id="listMsg" class="msg"></div>
+      </div>
+      <div class="sheet cand" id="candSheet">
+        <div class="who" style="border:0;margin:0;padding:0">
+          <div class="avatar" id="pAvatar">No photo</div>
+          <div style="flex:1"><h2 id="pName">Pick a candidate</h2><p id="pSub">Their documents show here.</p></div>
+        </div>
+
+        <div class="subtabs" role="tablist" aria-label="Candidate sections">
+          <button role="tab" data-pane="overview" aria-selected="true">Overview</button>
+          <button role="tab" data-pane="docs" aria-selected="false">Documents</button>
+          <button role="tab" data-pane="money" aria-selected="false">Payments<span class="badge hide" id="payBadge"></span></button>
+          <button role="tab" data-pane="notes" aria-selected="false">Notes</button>
+          <button role="tab" data-pane="send" aria-selected="false">Share</button>
+        </div>
+        <div class="dropzone hide" id="dropzone"><div><strong>Drop to add</strong><span id="dropWho"></span></div></div>
+      <div class="pane" data-pane="overview">
+        <div class="panel first">
+          <h3>Stage</h3>
+          <div class="stagebar">
+            <select id="pStage" class="stage-select" disabled aria-label="Stage"></select>
+            <button class="btn primary" id="pStageSave" disabled>Save stage</button>
+            <button class="btn" id="pEdit" disabled>Edit details</button>
+          </div>
+          <div id="stageSaveMsg" class="msg"></div>
+          <div id="pAlerts"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Document checklist</h3>
+          <div class="docs" id="checklist"><span class="empty">Pick a candidate to see which documents are in.</span></div>
+          <p class="count">Green is in the folder, red is needed now for this stage, and dashed ones come later. Press a red one to add it.</p>
+        </div>
+
+      </div>
+      <div class="pane hide" data-pane="docs">
+        <div class="panel first">
+          <h3>Documents in the folder</h3>
+          <div class="row"><label class="check"><input type="checkbox" id="selAll"> Select all</label><button class="btn" id="printFiles" disabled>Print ticked files</button></div>
+          <div id="printMsg" class="msg"></div>
+          <ul class="files" id="files"><li class="count">No candidate picked yet.</li></ul>
+        </div>
+
+        <div class="panel">
+          <h3>Add documents</h3>
+          <div class="grid2">
+            <div><label for="docType">Document type</label>
+              <select id="docType"><option value="CV">CV</option><option value="KTP">KTP</option><option value="KK">KK</option><option value="IJAZAH">IJAZAH</option><option value="AKTA LAHIR">AKTA LAHIR</option><option value="FOTO">FOTO</option><option value="SERTIFIKAT">SERTIFIKAT</option><option value="SURAT IJIN ORANG TUA">SURAT IJIN ORANG TUA</option><option value="MEDICAL">MEDICAL</option><option value="SKCK">SKCK</option><option value="VISA">VISA</option><option value="KONTRAK">KONTRAK</option><option value="TIKET">TIKET</option><option value="PASPOR">PASPOR</option><option value="LAINNYA">LAINNYA</option></select></div>
+            <div><label for="docFmt">Save scans as</label><select id="docFmt"><option value="jpg">Image (JPG)</option><option value="pdf">PDF</option></select></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <input type="file" id="docFiles" multiple class="hide">
+            <button class="btn" id="docChoose" disabled>Choose files</button>
+            <button class="btn primary hide" id="docScan" disabled>Scan</button>
+            <button class="btn" id="docScanner" disabled>From scanner</button>
+            <button class="btn" id="docCam" disabled>Scan with camera</button>
+          </div>
+          <div class="camwrap hide" id="docCamWrap"><video id="docVideo" autoplay playsinline muted></video>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="docSnap">Take photo and save</button><button class="btn" id="docCamStop">Close camera</button></div></div>
+          <div id="addMsg" class="msg"></div>
+        <p class="count drophint">You can also drag files from Explorer and drop them anywhere on this side. The app names each one from its file name, for example KTP or CV, or uses the type chosen above.</p>
+        </div>
+
+      </div>
+      <div class="pane hide" data-pane="money">
+        <div class="panel first">
+          <h3>Fee and how it is paid</h3>
+          <div class="grid2">
+            <div><label for="payTotal">Total fee</label><input id="payTotal" inputmode="decimal" placeholder="25.000.000"></div>
+            <div><label for="payCur">Currency</label><select id="payCur"><option value="IDR">IDR (Rupiah)</option><option value="USD">USD</option><option value="AED">AED</option><option value="SAR">SAR</option><option value="MYR">MYR</option><option value="EUR">EUR</option></select></div>
+            <div class="full"><label for="payPlan">How it is paid</label><select id="payPlan">
+              <option value="full">Full payment</option><option value="half">Half now, half later</option><option value="inst">Instalments</option><option value="loan">Bank loan</option><option value="salary">Salary deduction after departure</option></select></div>
+            <div data-plan="full half inst salary"><label for="payDue" id="payDueLbl">Due date</label><input id="payDue" type="date"></div>
+            <div data-plan="half"><label for="payDue2">Second half due</label><input id="payDue2" type="date"></div>
+            <div data-plan="inst salary"><label for="payCount" id="payCountLbl">Number of instalments</label><input id="payCount" type="number" min="1" max="60" placeholder="6"></div>
+            <div data-plan="loan"><label for="payBank">Bank</label><input id="payBank" list="banks" placeholder="BRI, BNI, Mandiri, BCA"></div>
+            <div data-plan="loan"><label for="payLoan">Loan amount</label><input id="payLoan" inputmode="decimal" placeholder="20.000.000"></div>
+            <div data-plan="loan"><label for="payLoanStatus">Loan status</label><select id="payLoanStatus"><option value="Applying">Applying</option><option value="Approved">Approved</option><option value="Paid out">Paid out to us</option><option value="Rejected">Rejected</option></select></div>
+            <div data-plan="loan"><label for="payLoanDue">Expected payout date</label><input id="payLoanDue" type="date"></div>
+            <div data-plan="loan"><label for="payOwnDue">Candidate's own part due</label><input id="payOwnDue" type="date"></div>
+            <div data-plan="loan"><label>Candidate's own part</label><div class="readonly" id="payOwn">-</div></div>
+          </div>
+          <datalist id="banks"><option value="BRI"><option value="BNI"><option value="Bank Mandiri"><option value="BCA"><option value="BTN"><option value="BPD Bali"><option value="BSI"></datalist>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="paySave" disabled>Save payment plan</button></div>
+          <div id="payPlanMsg" class="msg"></div>
+        </div>
+        <div class="panel">
+          <h3>Where it stands</h3>
+          <div class="paybox" id="payBox"><span class="empty">Set the fee and press Save payment plan.</span></div>
+          <ul class="sched" id="paySched"></ul>
+        </div>
+        <div class="panel">
+          <h3>Record a payment</h3>
+          <div class="grid2">
+            <div><label for="pmDate">Date</label><input id="pmDate" type="date"></div>
+            <div><label for="pmAmt">Amount</label><input id="pmAmt" inputmode="decimal" placeholder="12.500.000"></div>
+            <div><label for="pmBy">Paid by</label><select id="pmBy"><option value="Candidate">Candidate</option><option value="Family">Family</option><option value="Bank loan">Bank loan</option><option value="Employer">Employer</option><option value="Other">Other</option></select></div>
+            <div><label for="pmHow">Method</label><select id="pmHow"><option value="Bank transfer">Bank transfer</option><option value="Cash">Cash</option><option value="QRIS">QRIS</option><option value="Card">Card</option><option value="Salary deduction">Salary deduction</option><option value="Other">Other</option></select></div>
+            <div class="full"><label for="pmNote">Note</label><input id="pmNote" placeholder="For example, first half or March instalment"></div>
+            <div class="full"><label class="check"><input type="checkbox" id="pmReceipt" checked> Make a receipt (kwitansi) PDF</label></div>
+          </div>
+          <input type="file" id="pmProof" class="hide" accept="image/*,application/pdf">
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="pmSave" disabled>Record payment</button><button class="btn" id="pmProofBtn" disabled>Attach transfer proof</button><span class="count" id="pmProofName"></span></div>
+          <div id="payMsg" class="msg"></div>
+        </div>
+        <div class="panel">
+          <h3>Payment history</h3>
+          <ul class="alerts" id="payHist"><li class="empty">No payments recorded yet.</li></ul>
+        </div>
+      </div>
+      <div class="pane hide" data-pane="notes">
+        <div class="panel first">
+          <h3>Add a note</h3>
+          <div class="grid2">
+            <div><label for="ntStep">Step</label><select id="ntStep"><option value="Interview">Interview</option><option value="Training">Training</option><option value="Trial treatment">Trial treatment</option><option value="Medical check">Medical check</option><option value="Documents">Documents</option><option value="Other">Other</option></select></div>
+            <div><label id="ntScoreLbl">Score</label><div class="stars" id="ntScore" role="radiogroup" aria-labelledby="ntScoreLbl"></div></div>
+            <div class="full"><label for="ntText">Note</label><textarea id="ntText" placeholder="How it went, strengths, what to work on"></textarea></div>
+          </div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="ntSave" disabled>Save note</button></div>
+          <div id="noteMsg" class="msg"></div>
+        </div>
+        <div class="panel">
+          <h3>Notes so far</h3>
+          <ul class="alerts" id="ntList"><li class="empty">No notes yet.</li></ul>
+        </div>
+      </div>
+      <div class="pane hide" data-pane="send">
+        <div class="panel first">
+          <h3>Profile for employers</h3>
+          <p class="count" style="margin:0 0 10px">A one-page CV with the photo, age, height, languages, experience and skills. It leaves out the passport number, address and phone.</p>
+          <div class="grid2">
+            <div class="full"><label for="agency">Your company name on the profile</label><input id="agency" placeholder="For example, your agency's name"></div>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="makeEmp" disabled>Make employer profile</button></div>
+          <div id="empMsg" class="msg"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Share</h3>
+          <div class="grid2">
+            <div><label for="shEmail">Email to</label><input id="shEmail" type="email" placeholder="name@company.com"></div>
+            <div><label for="shWa">WhatsApp number</label><input id="shWa" inputmode="tel" placeholder="+62 812 3456 7890"></div>
+            <div class="full"><label class="check"><input type="checkbox" id="shPass"> Include the passport number in the message</label></div>
+            <div class="full"><label for="shText">Message</label><textarea id="shText" style="min-height:130px"></textarea></div>
+          </div>
+          <div class="ticked" id="shTicked">No files ticked yet.</div>
+          <div class="row" style="margin-top:8px"><button class="btn small" id="shAll" disabled>Tick all files</button><button class="btn small" id="shPick" disabled>Choose files on Documents</button></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn primary" id="shFiles" disabled>Share ticked files</button>
+            <button class="btn" id="shMail" disabled>Open email draft</button>
+            <button class="btn" id="shWhats" disabled>Open WhatsApp chat</button>
+          </div>
+          <div id="shareMsg" class="msg"></div>
+          <p class="count" id="shareNote">Share ticked files opens the Windows share window, where you can pick Outlook, Mail or WhatsApp with the files attached. The email and WhatsApp buttons open a draft with the message only; nothing is sent until you press send there.</p>
+        </div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section id="tab-help" class="hide">
+    <div class="sheet help en-only" data-noi18n>
+      <h2>How it works</h2>
+      <ol>
+        <li>Open this file in Microsoft Edge or Google Chrome on the PC that syncs your OneDrive. It needs the internet the first time it loads.</li>
+        <li>Press <b>Choose OneDrive folder</b> once and pick <b>CV &amp; DATA KANDIDAT</b>. When Edge asks whether the page may edit files there, allow it.</li>
+        <li>On <b>New candidate</b>, scan or photograph the passport photo page. The app reads it and fills in the passport details. Fields with a green edge passed the passport's own check numbers; always compare the name with the passport.</li>
+        <li>Switch to <b>Candidate photo</b> to add a portrait from a file or the camera.</li>
+        <li>Pick <b>Image (JPG)</b> or <b>PDF</b> under <b>Save scans as</b>, fill in what you know, and press <b>Save to OneDrive</b>.</li>
+      </ol>
+      <p>Each save makes or updates a folder named after the candidate, holding:</p>
+      <ul>
+        <li><b>PASPOR &lt;NAME&gt;</b>, the passport scan</li>
+        <li><b>FOTO &lt;NAME&gt;</b>, the candidate photo, if you added one</li>
+        <li><b>DATA &lt;NAME&gt;.xlsx</b>, all the details</li>
+        <li><b>PROFIL &lt;NAME&gt;.pdf</b>, a one-page profile with photo, if ticked</li>
+      </ul>
+      <p>It also keeps a list of everyone saved in <b>_DAFTAR KANDIDAT (APLIKASI).xlsx</b>, with the same columns as your yearly database. Your <i>DATA BASE KADIDAT</i> workbook is never changed. OneDrive then uploads the new files by itself.</p>
+      <p>On <b>Candidates</b> you can find anyone, add a CV, KTP or certificates from a file or the camera, and share their files by email or WhatsApp.</p>
+      <h3>Dashboard</h3>
+      <p>The dashboard reads every candidate folder and shows how many people are at each stage, from New to Working. Press a stage to see who is in it. <b>Needs you</b> lists passports that have expired or have less than 6 months left, flights coming up without a visa or ticket in the folder, and documents missing for each person's stage.</p>
+      <h3>Stages and documents</h3>
+      <p>Set each candidate's stage on the Candidates tab and press <b>Save stage</b>. The checklist then shows which documents are needed: passport, photo, CV and KTP from the start; KK, ijazah, certificates, medical check and SKCK from the Documents stage; the contract from Visa process; and the visa and ticket once the candidate is ready to fly. The app finds documents by their file name, so a file named KTP, MEDICAL or SKCK counts.</p>
+      <h3>Contracts</h3>
+      <p>Add the contract start date and its length in months with <b>Edit details</b> (24 months if left blank). Once a candidate has departed or is working, the dashboard warns 60 days before the contract ends, so there is time to plan a renewal or the trip home.</p>
+      <h3>Profile for employers</h3>
+      <p><b>Make employer profile</b> saves PROFIL EMPLOYER &lt;NAME&gt;.pdf in the folder and ticks it, ready to share. Fill in languages, experience, height and weight with <b>Edit details</b> for the best profile.</p>
+      <h3>Using your scanner</h3>
+      <p>Scan with your scanner's own button or the Windows Scan app as usual. The first time you press <b>From scanner</b>, choose the folder the scanner saves into (often Pictures, then Scans, or Documents, then Scanned Documents). After that, From scanner always picks up the newest scan in that folder. To change the folder, hold Shift while pressing From scanner.</p>
+      <h3>Printing</h3>
+      <p><b>Print profile</b> prints the candidate's one-page profile. On the Candidates tab, open <b>Documents</b>, tick scans or PDFs and press <b>Print ticked files</b>. Your normal Windows printer window opens, so any printer on your PC works.</p>
+          <h3>Payments</h3>
+      <p>Open a candidate, then <b>Payments</b>. Fill in the total fee, the currency and how it is paid, then press <b>Save payment plan</b>:</p>
+      <ul>
+        <li><b>Full payment:</b> one amount by one due date.</li>
+        <li><b>Half now, half later:</b> two equal halves, each with its own due date.</li>
+        <li><b>Instalments:</b> equal monthly payments from the first due date.</li>
+        <li><b>Bank loan:</b> the loan amount the bank pays out, plus the candidate's own part. Keep the loan status up to date (Applying, Approved, Paid out to us or Rejected).</li>
+        <li><b>Salary deduction after departure:</b> equal monthly amounts taken from salary once the candidate works.</li>
+      </ul>
+      <p>Each time money comes in, press <b>Record payment</b>. The app can make a receipt (KWITANSI) PDF with the amount in words, and keep a photo of the transfer proof (BUKTI BAYAR). Choose <b>Bank loan</b> under Paid by when the bank pays out, and the loan is marked as paid out. Everything is kept in PEMBAYARAN &lt;NAME&gt;.xlsx in the candidate's folder. Late payments and payments due in the next 7 days show under <b>Needs you</b>, and the dashboard shows what has been collected and what is still owed.</p>
+      <h3>Notes and scores</h3>
+      <p>On a candidate's <b>Notes</b> tab, pick the step (interview, training, trial treatment or medical check), give 1 to 5 stars and write how it went. Notes are kept in CATATAN &lt;NAME&gt;.xlsx, and the average score shows under the candidate's name.</p>
+      <h3>Quick search</h3>
+      <p>Press <b>Ctrl+K</b> (or /) anywhere, type part of a name, passport number, phone number or country, and press Enter to open that candidate. Ctrl+S saves on the New candidate tab.</p>
+      <h3>Drag and drop</h3>
+      <p>Drag files from Explorer onto a candidate. The app names each one from its file name, so a file called ktp.jpg becomes KTP &lt;NAME&gt;.jpg, and anything else gets the type chosen under Add documents.</p>
+      <h3>List for clients</h3>
+      <p>On Candidates, pick a stage and a destination, then press <b>Download list for clients</b>. The app saves an Excel list in your CV &amp; DATA KANDIDAT folder with name, age, skills, languages and similar details, without passport numbers, addresses or phone numbers.</p>
+      <h3>Language</h3>
+      <p>Press <b>EN</b> or <b>ID</b> at the top to switch the app between English and Indonesian. File names and the Excel and PDF files stay the same either way.</p>
+    </div>
+    <div class="sheet help id-only" data-noi18n>
+      <h2>Cara pakai</h2>
+      <ol>
+        <li>Buka file ini di Microsoft Edge atau Google Chrome di PC yang menyinkronkan OneDrive Anda. Saat pertama dibuka perlu internet.</li>
+        <li>Tekan <b>Pilih folder OneDrive</b> sekali dan pilih <b>CV &amp; DATA KANDIDAT</b>. Jika Edge bertanya apakah halaman boleh mengubah file di sana, izinkan.</li>
+        <li>Di <b>Kandidat baru</b>, scan atau foto halaman foto paspor. Aplikasi membacanya dan mengisi data paspor. Kolom dengan garis hijau sudah lolos angka cek paspor; tetap cocokkan nama dengan paspor.</li>
+        <li>Pindah ke <b>Foto kandidat</b> untuk menambah foto dari file atau kamera.</li>
+        <li>Pilih <b>Gambar (JPG)</b> atau <b>PDF</b> di <b>Simpan scan sebagai</b>, isi data yang Anda tahu, lalu tekan <b>Simpan ke OneDrive</b>.</li>
+      </ol>
+      <p>Setiap simpan membuat atau memperbarui folder dengan nama kandidat, berisi:</p>
+      <ul>
+        <li>PASPOR &lt;NAMA&gt;, scan paspor</li>
+        <li>FOTO &lt;NAMA&gt;, foto kandidat, jika ditambahkan</li>
+        <li>DATA &lt;NAMA&gt;.xlsx, semua data</li>
+        <li>PROFIL &lt;NAMA&gt;.pdf, profil satu halaman dengan foto, jika dicentang</li>
+      </ul>
+      <p>Aplikasi juga menyimpan daftar semua kandidat di _DAFTAR KANDIDAT (APLIKASI).xlsx. Workbook DATA BASE KADIDAT Anda tidak pernah diubah. OneDrive lalu mengunggah file baru dengan sendirinya.</p>
+      <h3>Dashboard</h3>
+      <p>Dashboard membaca semua folder kandidat dan menunjukkan berapa orang di setiap tahap, dari Baru sampai Bekerja. Tekan satu tahap untuk melihat siapa saja. <b>Perlu tindakan</b> berisi paspor yang habis atau kurang dari 6 bulan, penerbangan tanpa visa atau tiket di folder, dokumen yang kurang, pembayaran terlambat dan kontrak yang akan berakhir.</p>
+      <h3>Tahap dan dokumen</h3>
+      <p>Atur tahap kandidat di tab Kandidat dan tekan <b>Simpan tahap</b>. Daftar periksa lalu menunjukkan dokumen yang dibutuhkan: paspor, foto, CV dan KTP sejak awal; KK, ijazah, sertifikat, medical dan SKCK mulai tahap Dokumen; kontrak mulai Proses visa; serta visa dan tiket saat siap terbang. Aplikasi mengenali dokumen dari nama filenya, jadi file bernama KTP, MEDICAL atau SKCK terhitung.</p>
+      <h3>Kontrak</h3>
+      <p>Isi tanggal mulai kontrak dan lamanya dalam bulan lewat <b>Ubah data</b> (24 bulan jika kosong). Setelah kandidat berangkat atau bekerja, dashboard memberi peringatan 60 hari sebelum kontrak berakhir.</p>
+      <h3>Pembayaran</h3>
+      <p>Buka kandidat, lalu <b>Pembayaran</b>. Isi biaya total, mata uang dan cara bayar, lalu tekan <b>Simpan rencana bayar</b>:</p>
+      <ul>
+        <li><b>Lunas:</b> satu jumlah dengan satu tanggal jatuh tempo.</li>
+        <li><b>Setengah sekarang, setengah nanti:</b> dua bagian sama besar, masing-masing dengan tanggalnya.</li>
+        <li><b>Cicilan:</b> pembayaran bulanan sama besar mulai tanggal pertama.</li>
+        <li><b>Pinjaman bank:</b> jumlah yang dicairkan bank, ditambah bagian kandidat sendiri. Perbarui status pinjaman (Diajukan, Disetujui, Sudah cair ke kami atau Ditolak).</li>
+        <li><b>Potong gaji setelah berangkat:</b> jumlah bulanan sama besar dipotong dari gaji setelah kandidat bekerja.</li>
+      </ul>
+      <p>Setiap ada uang masuk, tekan <b>Catat pembayaran</b>. Aplikasi bisa membuat PDF KWITANSI dengan jumlah dalam huruf, dan menyimpan foto BUKTI BAYAR. Pilih <b>Pinjaman bank</b> di Dibayar oleh saat bank mencairkan dana. Semua tersimpan di PEMBAYARAN &lt;NAMA&gt;.xlsx di folder kandidat. Pembayaran terlambat dan yang jatuh tempo dalam 7 hari muncul di <b>Perlu tindakan</b>.</p>
+      <h3>Catatan dan nilai</h3>
+      <p>Di tab <b>Catatan</b>, pilih tahap (wawancara, pelatihan, uji pijat atau medical), beri 1 sampai 5 bintang dan tulis hasilnya. Catatan tersimpan di CATATAN &lt;NAMA&gt;.xlsx, dan nilai rata-rata tampil di bawah nama kandidat.</p>
+      <h3>Cari cepat</h3>
+      <p>Tekan <b>Ctrl+K</b> (atau /) di mana saja, ketik sebagian nama, nomor paspor, nomor HP atau negara, lalu Enter untuk membuka kandidat itu. Ctrl+S menyimpan di tab Kandidat baru.</p>
+      <h3>Seret dan lepas</h3>
+      <p>Seret file dari Explorer ke kandidat. Aplikasi memberi nama dari nama filenya, jadi ktp.jpg menjadi KTP &lt;NAMA&gt;.jpg, dan file lain memakai jenis yang dipilih di Tambah dokumen.</p>
+      <h3>Daftar untuk klien</h3>
+      <p>Di Kandidat, pilih tahap dan negara tujuan, lalu tekan <b>Unduh daftar untuk klien</b>. Aplikasi menyimpan daftar Excel di folder CV &amp; DATA KANDIDAT berisi nama, umur, keahlian, bahasa dan sejenisnya, tanpa nomor paspor, alamat atau nomor HP.</p>
+      <h3>Scanner dan printer</h3>
+      <p>Scan dengan tombol scanner atau aplikasi Windows Scan seperti biasa. Pertama kali menekan <b>Dari scanner</b>, pilih folder tempat scanner menyimpan. Setelah itu tombol ini selalu mengambil scan terbaru. Untuk mengganti folder, tahan Shift saat menekannya. <b>Cetak profil</b> dan <b>Cetak file tercentang</b> membuka jendela printer Windows biasa.</p>
+      <h3>Bahasa</h3>
+      <p>Tekan <b>EN</b> atau <b>ID</b> di atas untuk mengganti bahasa aplikasi. Nama file serta file Excel dan PDF tetap sama.</p>
+    </div>
+</section>
+</main>
+<div class="qs hide" id="qs" role="dialog" aria-modal="true" aria-label="Find a candidate">
+  <div class="qs-box">
+    <input id="qsInput" placeholder="Type a name, passport number, phone or country" autocomplete="off" aria-label="Search">
+    <ul id="qsList" role="listbox"></ul>
+    <p class="qs-foot">Up and down to move, Enter to open, Esc to close</p>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+// MRZ (passport, ICAO 9303 TD3: 2 lines x 44 chars) reading helpers.
+// Pure functions: used by the browser app and by the Node test.
+(function (root) {
+  const W = [7, 3, 1];
+  function val(c) {
+    if (c >= '0' && c <= '9') return c.charCodeAt(0) - 48;
+    if (c >= 'A' && c <= 'Z') return c.charCodeAt(0) - 55;
+    return 0; // '<'
+  }
+  function check(s) {
+    let t = 0;
+    for (let i = 0; i < s.length; i++) t += val(s[i]) * W[i % 3];
+    return String(t % 10);
+  }
+  const toDigit = { O: '0', Q: '0', D: '0', U: '0', I: '1', L: '1', T: '1', Z: '2', S: '5', G: '6', B: '8', A: '4', '<': '0' };
+  const toAlpha = { '0': 'O', '1': 'I', '2': 'Z', '5': 'S', '6': 'G', '8': 'B', '4': 'A' };
+  function digits(s) { return s.split('').map(c => toDigit[c] || c).join(''); }
+  function alphas(s) { return s.split('').map(c => toAlpha[c] || c).join(''); }
+
+  function clean(line) {
+    return line.toUpperCase()
+      .replace(/[«‹(\[{]/g, '<')
+      .replace(/\s+/g, '')
+      .replace(/[^A-Z0-9<]/g, '');
+  }
+  function fit(line) {
+    if (line.length > 44) line = line.slice(0, 44);
+    while (line.length < 44) line += '<';
+    return line;
+  }
+
+  // Find the two MRZ lines in raw OCR text.
+  function findLines(text) {
+    const lines = text.split(/\r?\n/).map(clean).filter(l => l.length >= 30);
+    // line 2: contains date-ish structure; line 1 starts with P
+    for (let i = 0; i < lines.length - 1; i++) {
+      const a = lines[i], b = lines[i + 1];
+      if (/^P[A-Z<0-9]/.test(a) && a.includes('<<') && b.length >= 38) return [fit(a), fit(b)];
+    }
+    // fallback: the two longest lines with '<'
+    const withChev = lines.filter(l => l.includes('<'));
+    if (withChev.length >= 2) {
+      const last = withChev.slice(-2);
+      return [fit(last[0]), fit(last[1])];
+    }
+    return null;
+  }
+
+  // Try to repair a field so its check digit matches (only swap look-alike characters).
+  function repair(field, cd, numeric) {
+    const f = numeric ? digits(field) : field;
+    const c = digits(cd);
+    if (check(f) === c) return { value: f, ok: true };
+    return { value: f, ok: false, cd: c };
+  }
+
+  function fmtDate(yymmdd, future) {
+    if (!/^\d{6}$/.test(yymmdd)) return '';
+    const yy = +yymmdd.slice(0, 2), mm = yymmdd.slice(2, 4), dd = yymmdd.slice(4, 6);
+    const nowYY = new Date().getFullYear() % 100;
+    let year;
+    if (future) year = 2000 + yy; // expiry dates
+    else year = yy > nowYY ? 1900 + yy : 2000 + yy; // birth dates
+    return `${year}-${mm}-${dd}`;
+  }
+
+  function parse(l1, l2) {
+    l1 = fit(clean(l1)); l2 = fit(clean(l2));
+    const out = { line1: l1, line2: l2, checks: {} };
+    if (l1[0] !== 'P') l1 = 'P' + l1.slice(1); // passports always start with P
+    out.line1 = l1;
+    out.type = l1.slice(0, 2).replace(/<$/, '');
+    out.issuingCountry = alphas(l1.slice(2, 5)).replace(/</g, '');
+    const names = l1.slice(5).replace(/<+$/, '');
+    // '<' filler is often misread as L, K, C, S, R, E or Z: drop runs that are only those letters
+    const toks = names.split('<');
+    const keep = [];
+    for (const t of toks) {
+      if (t.length >= 3 && /^[LKSCRZE]+$/.test(t) && !/^(LEE|SEE)$/.test(t)) break;
+      keep.push(t);
+    }
+    const parts = keep.join('<').replace(/<+$/, '').split('<<');
+    out.surname = alphas(parts[0] || '').replace(/</g, ' ').trim();
+    out.givenNames = alphas(parts.slice(1).join(' ')).replace(/</g, ' ').replace(/\s+/g, ' ').trim();
+
+    const pn = l2.slice(0, 9), pnCd = l2[9];
+    const nat = alphas(l2.slice(10, 13));
+    const dob = l2.slice(13, 19), dobCd = l2[19];
+    const sex = l2[20];
+    const exp = l2.slice(21, 27), expCd = l2[27];
+    const opt = l2.slice(28, 42), optCd = l2[42];
+    const fin = l2[43];
+
+    // passport number: may contain letters; only repair if check fails and digit-mapping fixes it
+    let pnr = { value: pn, ok: check(pn) === digits(pnCd) };
+    if (!pnr.ok) {
+      const alt = pn.slice(0, 1) + digits(pn.slice(1)); // many passports: letter + digits
+      if (check(alt) === digits(pnCd)) pnr = { value: alt, ok: true };
+      else if (check(digits(pn)) === digits(pnCd)) pnr = { value: digits(pn), ok: true };
+    }
+    const dobr = repair(dob, dobCd, true);
+    const expr = repair(exp, expCd, true);
+    out.passportNumber = pnr.value.replace(/</g, '');
+    out.nationality = nat.replace(/</g, '');
+    out.birthDate = fmtDate(dobr.value, false);
+    out.sex = sex === 'F' ? 'F' : sex === 'M' ? 'M' : (sex === 'P' || sex === 'E') ? 'F' : sex === 'H' || sex === 'N' ? 'M' : '';
+    out.expiryDate = fmtDate(expr.value, true);
+    out.personalNumber = opt.replace(/</g, '');
+    out.checks = { passportNumber: pnr.ok, birthDate: dobr.ok, expiryDate: expr.ok };
+    const composite = pnr.value + digits(pnCd) + dobr.value + digits(dobCd) + expr.value + digits(expCd) + opt + optCd;
+    out.checks.composite = check(composite) === digits(fin);
+    out.allOk = out.checks.passportNumber && out.checks.birthDate && out.checks.expiryDate;
+    return out;
+  }
+
+  function fromText(text) {
+    const ls = findLines(text);
+    if (!ls) return null;
+    return parse(ls[0], ls[1]);
+  }
+
+  const api = { check, parse, fromText, findLines, clean };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.MRZ = api;
+})(this);
+</script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const DESK = window.baliMars || null; // set when running as the installed Windows program
+  const LIB = DESK ? 'app://bali/lib/' : new URL('lib/', location.href).href;
+  const PDF_WORKER = LIB + 'pdf.worker.min.js';
+  if (DESK) document.documentElement.classList.add('desktop');
+  const LIST_FILE = '_DAFTAR KANDIDAT (APLIKASI).xlsx';
+  // The road from first contact to working abroad, in order, then the two side tracks.
+  const STAGES = ['New', 'Interview', 'Training', 'Documents', 'Visa process', 'Ready to fly', 'Departed', 'Working'];
+  const SIDE = ['On hold', 'Cancelled'];
+  const OLD_STAGE = { 'CANDIDATE': 'New', 'IN PROCESS': 'Visa process', 'FLOWN': 'Departed', 'PENDING': 'On hold', 'CANCEL': 'Cancelled', 'CANCELLED': 'Cancelled', 'BATAL': 'Cancelled', 'TERBANG': 'Departed', 'PROSES': 'Visa process' };
+  function normStage(v) {
+    v = String(v || '').trim(); if (!v) return '';
+    const hit = STAGES.concat(SIDE).find(x => x.toUpperCase() === v.toUpperCase()); if (hit) return hit;
+    return OLD_STAGE[v.toUpperCase()] || v;
+  }
+  const stageIdx = st => STAGES.indexOf(st);
+  // Documents the app looks for by file name. "from" is the stage where each one becomes needed.
+  const DOCS = [
+    { key: 'PASPOR', label: 'Passport', re: /PASPOR|PASSPORT/i, from: 0 },
+    { key: 'FOTO', label: 'Photo', re: /FOTO|PHOTO/i, from: 0 },
+    { key: 'CV', label: 'CV', re: /(^|[^A-Z])CV([^A-Z]|$)|RESUME|CURRICULUM/i, from: 0 },
+    { key: 'KTP', label: 'KTP', re: /(^|[^A-Z])KTP([^A-Z]|$)/i, from: 0 },
+    { key: 'KK', label: 'KK', re: /(^|[^A-Z])KK([^A-Z]|$)|KARTU KELUARGA/i, from: 3 },
+    { key: 'IJAZAH', label: 'Ijazah', re: /IJAZAH|DIPLOMA/i, from: 3 },
+    { key: 'SERTIFIKAT', label: 'Certificates', re: /SERTIFIKAT|CERTIFICATE|SERTIFICATE/i, from: 3 },
+    { key: 'MEDICAL', label: 'Medical check', re: /MEDICAL|(^|[^A-Z])MCU([^A-Z]|$)/i, from: 3 },
+    { key: 'SKCK', label: 'SKCK', re: /SKCK|POLICE/i, from: 3 },
+    { key: 'KONTRAK', label: 'Contract', re: /KONTRAK|CONTRACT/i, from: 4 },
+    { key: 'VISA', label: 'Visa', re: /(^|[^A-Z])VISA([^A-Z]|$)/i, from: 5 },
+    { key: 'TIKET', label: 'Ticket', re: /TIKET|TICKET/i, from: 5 }
+  ];
+  const isEmployerFile = n => /^PROFIL EMPLOYER /i.test(n);
+  function docsIn(names) { const have = new Set(); names.filter(n => !isEmployerFile(n) && !/^(DATA|PROFIL|PEMBAYARAN|CATATAN|KWITANSI|BUKTI BAYAR) /i.test(n)).forEach(n => DOCS.forEach(d => { if (d.re.test(n)) have.add(d.key); })); return have; }
+  function missingFor(stage, have) { const i = stageIdx(stage); if (i < 0) return []; return DOCS.filter(d => d.from <= i && !have.has(d.key)); }
+  const monthsLeft = iso => iso ? (new Date(iso) - new Date()) / (1000 * 60 * 60 * 24 * 30.44) : null;
+  const daysTo = iso => iso ? Math.ceil((new Date(iso + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000) : null;
+  function fillStageSelect(sel, withBlank) {
+    sel.innerHTML = (withBlank ? '<option value="">All stages</option>' : '') + STAGES.concat(SIDE).map(x => '<option value="' + x + '">' + x + '</option>').join('') + (withBlank ? '<option value="__none">Not in the app yet</option>' : '');
+  }
+  document.querySelectorAll('select.stage-select').forEach(s => fillStageSelect(s, false));
+  fillStageSelect($('stageFilter'), true);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let root = null;
+  let worker = null;
+  let mode = 'passport';
+  const scans = { passport: null, photo: null }; // { file, ext, canvas, rotation }
+  let lastSaved = null;
+  let edit = { name: '', stage: '', since: '' }; // set while changing an existing candidate's details
+  const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  let index = new Map(), indexed = false; // folder name -> { r, hasData, docs, files }
+
+  function show(el, kind, html) { el = typeof el === 'string' ? $(el) : el; el.className = (el.classList.contains('stage-msg') ? 'stage-msg' : 'msg') + ' show ' + kind; el.innerHTML = html; if ((kind === 'good' || kind === 'bad') && TOAST_IDS.includes(el.id)) toast(kind, html); }
+  var TOAST_IDS = ['saveMsg', 'stageSaveMsg', 'empMsg', 'addMsg', 'payMsg', 'payPlanMsg', 'noteMsg', 'listMsg', 'shareMsg'], toastT = null;
+  function toast(kind, html) { const t = $('toast'); if (!t) return; t.innerHTML = html; t.className = 'toast on ' + kind; clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast ' + kind; }, 4500); }
+  function hide(el) { el = typeof el === 'string' ? $(el) : el; el.className = el.classList.contains('stage-msg') ? 'stage-msg' : 'msg'; el.innerHTML = ''; }
+
+  // ---------- tabs ----------
+  function goTab(name) {
+    document.querySelectorAll('.nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    ['dash', 'new', 'people', 'help'].forEach(n => $('tab-' + n).classList.toggle('hide', n !== name));
+    if (name === 'people') loadPeople();
+    if (name === 'dash' && !indexed) buildIndex(false);
+  }
+  document.querySelectorAll('.nav button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
+
+  // ---------- folder (remembered) ----------
+  const canFolders = 'showDirectoryPicker' in window;
+  if (!canFolders) $('unsupported').classList.add('show');
+  function idb() { return new Promise((res, rej) => { const r = indexedDB.open('candidate-scanner', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function kvSet(k, v) { try { (await idb()).transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) { } }
+  async function kvGet(k) { try { const db = await idb(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) { return null; } }
+  function setRoot(h) {
+    root = h;
+    $('folderLabel').innerHTML = 'Saving into <b>' + esc(h.name) + '</b>';
+    $('pickFolder').textContent = 'Change folder';
+    if (!/KANDIDAT/i.test(h.name)) show('folderMsg', 'warn', 'You picked <b>' + esc(h.name) + '</b>. Your candidate folders are in <b>CV &amp; DATA KANDIDAT</b>. Keep this one only if you meant it.');
+    else hide('folderMsg');
+  }
+  async function pickFolder() {
+    try { const h = await window.showDirectoryPicker({ id: 'kandidat', mode: 'readwrite' }); setRoot(h); await kvSet('root', h); indexed = false; index = new Map(); buildIndex(false); }
+    catch (e) { if (e.name !== 'AbortError') show('folderMsg', 'bad', 'That folder could not be opened: ' + esc(e.message)); }
+  }
+  async function ensurePermission() {
+    if (!root) { await pickFolder(); if (!root) return false; }
+    const o = { mode: 'readwrite' };
+    if ((await root.queryPermission(o)) === 'granted') return true;
+    return (await root.requestPermission(o)) === 'granted';
+  }
+  $('pickFolder').onclick = pickFolder;
+  kvGet('root').then(h => { if (h) { setRoot(h); buildIndex(false); } });
+  const savedFmt = localStorage.getItem('fmt'); if (savedFmt) { $('fmt').value = savedFmt; $('docFmt').value = savedFmt; }
+  $('fmt').onchange = () => localStorage.setItem('fmt', $('fmt').value);
+  $('docFmt').onchange = () => localStorage.setItem('fmt', $('docFmt').value);
+
+  // ---------- image helpers ----------
+  function rotated(src, deg) {
+    if (!deg) return src;
+    const c = document.createElement('canvas'), side = deg % 180 !== 0;
+    c.width = side ? src.height : src.width; c.height = side ? src.width : src.height;
+    const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(src, -src.width / 2, -src.height / 2);
+    return c;
+  }
+  async function fileToCanvas(f) {
+    const name = (f.name || '').toLowerCase();
+    if (f.type === 'application/pdf' || name.endsWith('.pdf')) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      const page = await pdf.getPage(1), vp = page.getViewport({ scale: 3 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      return { canvas: c, ext: 'pdf' };
+    }
+    const bmp = await createImageBitmap(f);
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+    const ext = (name.match(/\.(jpe?g|png|webp)$/) || [, 'jpg'])[1].replace('jpeg', 'jpg');
+    return { canvas: c, ext };
+  }
+  const jpegBlob = c => new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+  function pdfBlob(canvas) {
+    const { jsPDF } = window.jspdf;
+    const land = canvas.width > canvas.height;
+    const doc = new jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+    const pw = doc.internal.pageSize.getWidth(), ph = doc.internal.pageSize.getHeight(), m = 10;
+    const s = Math.min((pw - 2 * m) / canvas.width, (ph - 2 * m) / canvas.height);
+    const w = canvas.width * s, h = canvas.height * s;
+    doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', (pw - w) / 2, m, w, h);
+    return doc.output('blob');
+  }
+  // Turn a scan into the chosen format. Keeps the original file when nothing needs changing.
+  async function scanBlob(scan, fmt) {
+    const c = rotated(scan.canvas, scan.rotation);
+    if (fmt === 'pdf') return { blob: scan.ext === 'pdf' && !scan.rotation ? scan.file : pdfBlob(c), ext: 'pdf' };
+    if (scan.ext === 'jpg' && !scan.rotation) return { blob: scan.file, ext: 'jpg' };
+    return { blob: await jpegBlob(c), ext: 'jpg' };
+  }
+
+  // ---------- stage ----------
+  const bed = $('bed');
+  const HINTS = {
+    passport: ['Scan the passport photo page', 'Drop a scan here, paste it with Ctrl+V, or use the buttons below. JPG, PNG and PDF all work.', 'The app reads the two lines of code at the bottom of the photo page, right here on your PC. Scans go only into your OneDrive folder.'],
+    photo: ['Add the candidate photo', 'Drop a portrait photo here, paste it, or take one with the camera. A plain, light background looks best.', 'The photo is saved in the candidate folder and used on the profile PDF.']
+  };
+  function setMode(m) {
+    mode = m; stopCam();
+    $('modePassport').setAttribute('aria-pressed', String(m === 'passport'));
+    $('modePhoto').setAttribute('aria-pressed', String(m === 'photo'));
+    $('hintTitle').textContent = HINTS[m][0]; $('hintText').textContent = HINTS[m][1]; $('stageFine').textContent = HINTS[m][2];
+    $('readBtn').classList.toggle('hide', m !== 'passport');
+    $('readout').classList.toggle('hide', m !== 'passport' || !$('readout').textContent);
+    hide('stageMsg'); drawStage();
+  }
+  $('modePassport').onclick = () => setMode('passport');
+  $('modePhoto').onclick = () => setMode('photo');
+  function drawStage() {
+    const s = scans[mode], p = $('preview');
+    ['rotL', 'rotR', 'clearBtn'].forEach(id => $(id).disabled = !s);
+    $('readBtn').disabled = !(s && mode === 'passport');
+    $('modePassport').classList.toggle('has', !!scans.passport); $('modePhoto').classList.toggle('has', !!scans.photo);
+    if (!s) { p.classList.add('hide'); $('hint').classList.remove('hide'); return; }
+    const img = rotated(s.canvas, s.rotation);
+    p.width = img.width; p.height = img.height; p.getContext('2d').drawImage(img, 0, 0);
+    p.classList.remove('hide'); $('hint').classList.add('hide');
+    if (mode === 'photo') updateAvatar();
+  }
+  function updateAvatar() {
+    const s = scans.photo, a = $('avatar');
+    if (!s) { a.textContent = 'No photo yet'; return; }
+    a.innerHTML = ''; const im = new Image(); im.alt = 'Candidate photo'; im.src = rotated(s.canvas, s.rotation).toDataURL('image/jpeg', 0.8); a.appendChild(im);
+  }
+  async function loadScan(f) {
+    stopCam(); hide('stageMsg');
+    try { const { canvas, ext } = await fileToCanvas(f); scans[mode] = { file: f, ext, canvas, rotation: 0 }; }
+    catch (e) { show('stageMsg', 'bad', 'That file could not be opened as a picture or PDF. Try a JPG, PNG or PDF.'); return; }
+    drawStage();
+    if (mode === 'passport') readPassport();
+  }
+  $('pickFile').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => { if (e.target.files[0]) loadScan(e.target.files[0]); e.target.value = ''; };
+  bed.ondragover = e => { e.preventDefault(); bed.classList.add('over'); };
+  bed.ondragleave = () => bed.classList.remove('over');
+  bed.ondrop = e => { e.preventDefault(); bed.classList.remove('over'); if (e.dataTransfer.files[0]) loadScan(e.dataTransfer.files[0]); };
+  window.addEventListener('paste', e => {
+    if ($('tab-new').classList.contains('hide')) return;
+    if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const it = [...((e.clipboardData || {}).items || [])].find(i => i.type.startsWith('image/'));
+    if (it) loadScan(it.getAsFile());
+  });
+  $('rotL').onclick = () => { scans[mode].rotation = (scans[mode].rotation + 270) % 360; drawStage(); };
+  $('rotR').onclick = () => { scans[mode].rotation = (scans[mode].rotation + 90) % 360; drawStage(); };
+  $('clearBtn').onclick = () => { scans[mode] = null; if (mode === 'passport') { $('readout').textContent = ''; $('readout').classList.add('hide'); } else updateAvatar(); hide('stageMsg'); drawStage(); };
+  $('readBtn').onclick = () => readPassport();
+
+  // camera
+  let stream = null;
+  async function startCam(video) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    video.srcObject = stream;
+  }
+  function stopCam() {
+    if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+    $('video').classList.add('hide'); $('snap').classList.add('hide'); $('docCamWrap').classList.add('hide');
+    if (!scans[mode]) $('hint').classList.remove('hide');
+  }
+  function grab(video) { const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight; c.getContext('2d').drawImage(video, 0, 0); return c; }
+  $('useCam').onclick = async () => {
+    try { await startCam($('video')); $('video').classList.remove('hide'); $('preview').classList.add('hide'); $('hint').classList.add('hide'); $('snap').classList.remove('hide'); }
+    catch (e) { show('stageMsg', 'bad', 'The camera did not start. Check that a camera is connected and that Edge may use it. (' + esc(e.message) + ')'); }
+  };
+  $('snap').onclick = async () => { const c = grab($('video')); stopCam(); const b = await jpegBlob(c); loadScan(new File([b], 'camera.jpg', { type: 'image/jpeg' })); };
+
+  // ---------- passport reading ----------
+  function prep(src, fromY) {
+    const sy = Math.floor(src.height * fromY), sh = src.height - sy;
+    const scale = Math.min(3, Math.max(1, 1800 / src.width));
+    const c = document.createElement('canvas'); c.width = Math.round(src.width * scale); c.height = Math.round(sh * scale);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, sy, src.width, sh, 0, 0, c.width, c.height);
+    const d = x.getImageData(0, 0, c.width, c.height), a = d.data; let lo = 255, hi = 0; const g = new Float32Array(a.length / 4);
+    for (let i = 0, j = 0; i < a.length; i += 4, j++) { const v = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]; g[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const r = Math.max(1, hi - lo); for (let i = 0, j = 0; i < a.length; i += 4, j++) a[i] = a[i + 1] = a[i + 2] = (g[j] - lo) * 255 / r;
+    x.putImageData(d, 0, 0); return c;
+  }
+  const score = r => !r ? -1 : (r.checks.passportNumber ? 3 : 0) + (r.checks.birthDate ? 3 : 0) + (r.checks.expiryDate ? 3 : 0) + (r.checks.composite ? 1 : 0) + (r.surname ? 1 : 0);
+  async function getWorker() {
+    if (worker) return worker;
+    worker = await Tesseract.createWorker('eng', 1, { workerPath: LIB + 'worker.min.js', corePath: LIB + 'core', langPath: LIB + 'lang', workerBlobURL: false, gzip: true });
+    await worker.setParameters({ tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<', tessedit_pageseg_mode: '6' });
+    return worker;
+  }
+  async function readPassport() {
+    const s = scans.passport; if (!s) return;
+    $('readBtn').disabled = true; bed.classList.add('scanning');
+    show('stageMsg', 'info', '<span class="spin"></span>Reading the passport. The first read takes longer while the reader loads.');
+    try {
+      const w = await getWorker(); let best = null;
+      const base = s.rotation;
+      for (const [deg, y] of [[base, 0.55], [base, 0], [(base + 90) % 360, 0.55], [(base + 270) % 360, 0.55], [(base + 180) % 360, 0.55]]) {
+        const { data } = await w.recognize(prep(rotated(s.canvas, deg), y), { rotateAuto: true });
+        const r = MRZ.fromText(data.text); if (r) r._deg = deg;
+        if (score(r) > score(best)) best = r;
+        if (best && best.allOk) break;
+      }
+      if (!best) { show('stageMsg', 'warn', 'The passport code was not found. Use a straight, bright scan of the photo page that shows the two lines with &lt;&lt;&lt; at the bottom, or type the details in.'); return; }
+      if (best._deg !== s.rotation) { s.rotation = best._deg; if (mode === 'passport') drawStage(); }
+      fill(best);
+      $('readout').textContent = best.line1.replace(/<[<LKSCRZE]*$/, m => '<'.repeat(m.length)) + '\n' + best.line2; if (mode === 'passport') $('readout').classList.remove('hide');
+      if (best.allOk) show('stageMsg', 'good', 'Passport read. The number and dates passed the passport\'s own check numbers. Compare the name spelling with the passport.');
+      else show('stageMsg', 'warn', 'Passport read, but the fields with a red edge failed the passport\'s check numbers. Compare them with the passport and correct them.');
+    } catch (e) {
+      show('stageMsg', 'bad', 'Reading stopped: ' + esc(e.message || e) + '. The reader loads from the internet, so check the connection and press Read passport again.');
+    } finally { bed.classList.remove('scanning'); $('readBtn').disabled = false; }
+  }
+  function mark(id, ok) { const el = $(id); el.classList.remove('okv', 'badv'); if (ok === true) el.classList.add('okv'); if (ok === false) el.classList.add('badv'); }
+  function fill(r) {
+    $('f_surname').value = r.surname; $('f_given').value = r.givenNames; syncName();
+    $('f_sex').value = r.sex; $('f_dob').value = r.birthDate; $('f_exp').value = r.expiryDate; $('f_pno').value = r.passportNumber;
+    $('f_nat').value = r.nationality === 'IDN' ? 'INDONESIA' : r.nationality;
+    mark('f_pno', r.checks.passportNumber); mark('f_dob', r.checks.birthDate); mark('f_exp', r.checks.expiryDate);
+    expiryNote(); updateWho();
+  }
+  function syncName() { $('f_name').value = [$('f_given').value, $('f_surname').value].filter(Boolean).join(' ').toUpperCase(); updateWho(); }
+  ['f_surname', 'f_given'].forEach(id => $(id).addEventListener('input', syncName));
+  ['f_name', 'f_nat', 'f_dob', 'f_country'].forEach(id => $(id).addEventListener('input', updateWho));
+  function updateWho() {
+    const n = $('f_name').value.trim();
+    $('whoName').textContent = n || 'New candidate';
+    const bits = [$('f_nat').value, $('f_dob').value ? 'born ' + dmy($('f_dob').value) : '', $('f_country').value ? 'for ' + $('f_country').value : ''].filter(Boolean);
+    $('whoSub').textContent = n ? (bits.join(', ') || 'Fill in the details below.') : 'Scan a passport to fill in the details.';
+  }
+  function expiryNote() {
+    const v = $('f_exp').value; if (!v) { hide('expMsg'); return; }
+    const months = (new Date(v) - new Date()) / (1000 * 60 * 60 * 24 * 30.44);
+    if (months < 0) show('expMsg', 'bad', 'This passport has expired. A new one is needed before any visa.');
+    else if (months < 6) show('expMsg', 'bad', 'This passport has less than 6 months left. Most work visas need at least 6 months, so it should be renewed first.');
+    else if (months < 12) show('expMsg', 'warn', 'This passport runs out in about ' + Math.floor(months) + ' months. A two-year contract will need a new passport during the stay.');
+    else hide('expMsg');
+  }
+  $('f_exp').addEventListener('change', expiryNote);
+
+  // ---------- record, files ----------
+  const safeName = s => s.toUpperCase().replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  function dmy(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+  const MONTHS = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+  function longDate(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d} ${MONTHS[+m - 1]} ${y}`; }
+  async function exists(dir, name, kind) { try { kind === 'dir' ? await dir.getDirectoryHandle(name) : await dir.getFileHandle(name); return true; } catch (e) { return false; } }
+  async function freeName(dir, base, ext) { let n = `${base}.${ext}`, i = 2; while (await exists(dir, n)) n = `${base} (${i++}).${ext}`; return n; }
+  async function writeFile(dir, name, data) { const fh = await dir.getFileHandle(name, { create: true }); const ws = await fh.createWritable(); await ws.write(data); await ws.close(); }
+  function record() {
+    const v = id => $(id).value.trim();
+    return { name: safeName(v('f_name')), surname: v('f_surname').toUpperCase(), given: v('f_given').toUpperCase(), sex: v('f_sex'), dob: v('f_dob'), pob: v('f_pob').toUpperCase(),
+      nat: v('f_nat').toUpperCase(), pno: v('f_pno').toUpperCase(), exp: v('f_exp'), iss: v('f_iss'), office: v('f_office'), phone: v('f_phone'), email: v('f_email'),
+      rel: v('f_rel'), marital: v('f_marital'), addr: v('f_addr').toUpperCase(), country: v('f_country').toUpperCase(), company: v('f_company'), sponsor: v('f_sponsor'),
+      fly: v('f_fly'), cstart: v('f_cstart'), cmonths: v('f_cmonths'), mandiri: v('f_mandiri'), status: v('f_status'), skills: v('f_skills'), notes: v('f_notes'),
+      lang: v('f_lang'), xp: v('f_xp'), height: v('f_height'), weight: v('f_weight'), since: ($('f_status').value === edit.stage && edit.since) ? edit.since : todayIso() };
+  }
+  const sexWord = s => s === 'F' ? 'Female' : s === 'M' ? 'Male' : '';
+  function rows(r) {
+    return [
+      ['Nama lengkap / Full name', r.name], ['Surname (paspor)', r.surname], ['Given names (paspor)', r.given], ['Jenis kelamin / Sex', sexWord(r.sex)],
+      ['Tempat lahir / Place of birth', r.pob], ['Tanggal lahir / Date of birth', dmy(r.dob)], ['Tempat/Tanggal lahir', [r.pob, longDate(r.dob)].filter(Boolean).join(', ')],
+      ['Kewarganegaraan / Nationality', r.nat], ['Agama / Religion', r.rel], ['Status pernikahan / Marital status', r.marital],
+      ['Nomor paspor / Passport no.', r.pno], ['Tanggal terbit / Date of issue', dmy(r.iss)], ['Berlaku sampai / Expiry', dmy(r.exp)], ['Kantor imigrasi / Issuing office', r.office],
+      ['Telepon / WhatsApp', r.phone], ['Email', r.email], ['Alamat / Address', r.addr],
+      ['Negara tujuan / Destination', r.country], ['Company', r.company], ['Sponsor', r.sponsor], ['Terbang / Flight date', dmy(r.fly)], ['Mulai kontrak / Contract start', dmy(r.cstart)], ['Lama kontrak / Contract months', r.cmonths], ['Kontrak berakhir / Contract end', dmy(contractEnd(r))], ['Mandiri / ID', r.mandiri],
+      ['Status', r.status], ['Tahap sejak / Stage since', dmy(r.since)], ['Keahlian / Skills', r.skills], ['Pengalaman / Experience', r.xp], ['Bahasa / Languages', r.lang],
+      ['Tinggi badan / Height (cm)', r.height], ['Berat badan / Weight (kg)', r.weight], ['Catatan / Notes', r.notes]
+    ];
+  }
+  // Read a DATA sheet back into a record. Keys are the Indonesian part of each label.
+  const BACK = { 'Nama lengkap': 'name', 'Surname (paspor)': 'surname', 'Given names (paspor)': 'given', 'Jenis kelamin': 'sex', 'Tempat lahir': 'pob', 'Tanggal lahir': 'dob',
+    'Kewarganegaraan': 'nat', 'Agama': 'rel', 'Status pernikahan': 'marital', 'Nomor paspor': 'pno', 'Tanggal terbit': 'iss', 'Berlaku sampai': 'exp', 'Kantor imigrasi': 'office',
+    'Telepon': 'phone', 'Email': 'email', 'Alamat': 'addr', 'Negara tujuan': 'country', 'Company': 'company', 'Sponsor': 'sponsor', 'Terbang': 'fly', 'Mulai kontrak': 'cstart', 'Lama kontrak': 'cmonths', 'Mandiri': 'mandiri',
+    'Status': 'status', 'Tahap sejak': 'since', 'Keahlian': 'skills', 'Pengalaman': 'xp', 'Bahasa': 'lang', 'Tinggi badan': 'height', 'Berat badan': 'weight', 'Catatan': 'notes' };
+  const DATES = new Set(['dob', 'iss', 'exp', 'fly', 'since', 'cstart']);
+  function contractEnd(r) { if (!r.cstart || !/^\d{4}-\d{2}-\d{2}$/.test(r.cstart)) return ''; const m = parseInt(r.cmonths, 10) || 24; const d = new Date(r.cstart + 'T00:00:00'); d.setMonth(d.getMonth() + m); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  const isoOf = d => { const m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+  function recordFrom(info, folder) {
+    const r = {}; Object.values(BACK).forEach(k => r[k] = '');
+    for (const [label, key] of Object.entries(BACK)) if (info[label] != null) r[key] = DATES.has(key) ? isoOf(info[label]) : String(info[label]);
+    r.sex = r.sex === 'Female' ? 'F' : r.sex === 'Male' ? 'M' : r.sex;
+    r.name = folder || r.name; r.status = normStage(r.status);
+    return r;
+  }
+  const ageOf = iso => { if (!iso) return ''; const b = new Date(iso), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--; return a > 0 && a < 100 ? a : ''; };
+  function dataSheet(r) {
+    const ws = XLSX.utils.aoa_to_sheet([['DATA KANDIDAT', ''], ['', ''], ...rows(r), ['', ''], ['Diperbarui / Updated', new Date().toLocaleString('en-GB')]]);
+    ws['!cols'] = [{ wch: 36 }, { wch: 60 }];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'DATA');
+    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  }
+  function profilePdf(r, photoCanvas) {
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth();
+    doc.setFillColor(18, 26, 61); doc.rect(0, 0, W, 46, 'F');
+    doc.setFillColor(56, 214, 240); doc.rect(0, 46, W, 1.2, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(20);
+    const nameLines = doc.splitTextToSize(r.name || 'CANDIDATE', W - 80); doc.text(nameLines, 18, 22);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(200, 208, 245);
+    doc.text(['Candidate profile', r.country ? 'Destination: ' + r.country : ''].filter(Boolean).join('   '), 18, 22 + nameLines.length * 8);
+    if (photoCanvas) {
+      const pw = 36, ph = 46, s = Math.max(pw / photoCanvas.width, ph / photoCanvas.height);
+      const c = document.createElement('canvas'); c.width = Math.round(pw * 12); c.height = Math.round(ph * 12);
+      const x = c.getContext('2d'); const sw = c.width / (s * 12), sh = c.height / (s * 12);
+      x.drawImage(photoCanvas, (photoCanvas.width - sw) / 2, (photoCanvas.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', W - 18 - pw, 8, pw, ph);
+    }
+    const sections = [
+      ['Personal', [['Sex', sexWord(r.sex)], ['Date of birth', longDate(r.dob)], ['Place of birth', r.pob], ['Nationality', r.nat], ['Religion', r.rel], ['Marital status', r.marital]]],
+      ['Passport', [['Passport number', r.pno], ['Date of issue', longDate(r.iss)], ['Valid until', longDate(r.exp)], ['Issuing office', r.office]]],
+      ['Contact', [['Phone or WhatsApp', r.phone], ['Email', r.email], ['Address', r.addr]]],
+      ['Placement', [['Destination', r.country], ['Company', r.company], ['Skills', r.skills], ['Notes', r.notes]]]
+    ];
+    let y = 66;
+    for (const [title, items] of sections) {
+      const list = items.filter(i => i[1]); if (!list.length) continue;
+      doc.setTextColor(58, 63, 217); doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(title, 18, y); y += 2;
+      doc.setDrawColor(214, 219, 236); doc.line(18, y, W - 18, y); y += 6;
+      for (const [k, v] of list) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(94, 103, 137); doc.text(k, 18, y);
+        doc.setTextColor(27, 33, 66); doc.setFontSize(11); const lines = doc.splitTextToSize(String(v), W - 80); doc.text(lines, 70, y);
+        y += Math.max(7, lines.length * 5.5);
+      }
+      y += 5;
+    }
+    doc.setFontSize(9); doc.setTextColor(140, 151, 201); doc.text('Made on ' + new Date().toLocaleDateString('en-GB'), 18, 287);
+    return doc.output('blob');
+  }
+  // One page for a spa or client abroad. No passport number, address or phone.
+  function employerPdf(r, photoCanvas, agency) {
+    const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    doc.setFillColor(11, 16, 48); doc.rect(0, 0, W, 88, 'F');
+    doc.setFillColor(56, 214, 240); doc.rect(0, 88, W, 1.4, 'F');
+    const px = 18, py = 16, pw = 54, ph = 70;
+    if (photoCanvas) {
+      const s = Math.max(pw / photoCanvas.width, ph / photoCanvas.height);
+      const c = document.createElement('canvas'); c.width = Math.round(pw * 12); c.height = Math.round(ph * 12);
+      const x = c.getContext('2d'); const sw = c.width / (s * 12), sh = c.height / (s * 12);
+      x.drawImage(photoCanvas, (photoCanvas.width - sw) / 2, (photoCanvas.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      doc.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', px, py, pw, ph);
+    } else { doc.setDrawColor(56, 70, 130); doc.rect(px, py, pw, ph); doc.setTextColor(120, 130, 180); doc.setFontSize(10); doc.text('Photo', px + pw / 2, py + ph / 2, { align: 'center' }); }
+    const tx = px + pw + 12;
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(22);
+    const nm = doc.splitTextToSize(r.name || 'CANDIDATE', W - tx - 16); doc.text(nm, tx, 30);
+    let y = 30 + nm.length * 9;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(56, 214, 240);
+    doc.text('Spa and massage therapist', tx, y); y += 10;
+    const facts = [['Age', ageOf(r.dob) ? ageOf(r.dob) + ' years' : ''], ['Nationality', r.nat ? r.nat.charAt(0) + r.nat.slice(1).toLowerCase() : ''], ['Height', r.height ? r.height + ' cm' : ''], ['Weight', r.weight ? r.weight + ' kg' : ''],
+      ['Religion', r.rel], ['Marital status', r.marital]].filter(f => f[1]);
+    doc.setFontSize(10);
+    facts.forEach((f, i) => { const cx = tx + (i % 2) * 52, cy = y + Math.floor(i / 2) * 11; doc.setTextColor(150, 160, 214); doc.text(f[0], cx, cy); doc.setTextColor(255, 255, 255); doc.setFontSize(11.5); doc.text(String(f[1]), cx, cy + 5); doc.setFontSize(10); });
+    y = 104;
+    const block = (title, text) => {
+      if (!text) return;
+      doc.setTextColor(58, 63, 217); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(title, 18, y); y += 2.5;
+      doc.setDrawColor(214, 219, 236); doc.line(18, y, W - 18, y); y += 7;
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(11.5); doc.setTextColor(27, 33, 66);
+      const lines = doc.splitTextToSize(String(text), W - 36); doc.text(lines, 18, y); y += lines.length * 5.6 + 8;
+    };
+    block('Experience', r.xp);
+    block('Skills', r.skills ? r.skills.split(/\s*[,;\n]\s*/).filter(Boolean).join('   \u2022   ') : '');
+    block('Languages', r.lang);
+    block('Travel documents', r.exp ? 'Passport valid until ' + new Date(r.exp + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+    if (y < 120) y = 120;
+    doc.setFillColor(11, 16, 48); doc.rect(0, H - 18, W, 18, 'F');
+    doc.setFontSize(10); doc.setTextColor(200, 208, 245);
+    doc.text(agency ? 'Presented by ' + agency : 'Candidate profile', 18, H - 7);
+    doc.text(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), W - 18, H - 7, { align: 'right' });
+    return doc.output('blob');
+  }
+  const LIST_HEAD = ['NO', 'TANGGAL', 'NAMA', 'TEMPAT/ TANGGAL LAHIR', 'ALAMAT TEMPAT TINGGAL', 'NEGARA TUJUAN', 'COMPANY', 'SPONSOR', 'TERBANG', 'MANDIRI/ ID',
+    'JENIS KELAMIN', 'NO PASPOR', 'PASPOR BERLAKU S/D', 'TELEPON', 'STATUS', 'FOLDER'];
+  async function upsertList(r) {
+    let wb, data;
+    if (await exists(root, LIST_FILE)) {
+      wb = XLSX.read(await (await (await root.getFileHandle(LIST_FILE)).getFile()).arrayBuffer(), { type: 'array' });
+      data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+      if (!data.length) data = [LIST_HEAD];
+    } else { wb = XLSX.utils.book_new(); data = [LIST_HEAD]; }
+    const pi = data[0].indexOf('NO PASPOR'), fi = data[0].indexOf('FOLDER');
+    let at = data.findIndex((row, i) => i > 0 && ((r.pno && row[pi] === r.pno) || row[fi] === r.name));
+    const updated = at > 0;
+    const no = updated ? data[at][0] : data.length, date = updated ? data[at][1] : dmy(new Date().toISOString().slice(0, 10));
+    if (!updated) at = data.length;
+    data[at] = [no, date, r.name, [r.pob, longDate(r.dob)].filter(Boolean).join(', '), r.addr, r.country, r.company, r.sponsor, dmy(r.fly), r.mandiri, r.sex, r.pno, dmy(r.exp), r.phone, r.status, r.name];
+    const ws = XLSX.utils.aoa_to_sheet(data); ws['!cols'] = [6, 11, 32, 30, 50, 14, 14, 16, 11, 10, 8, 12, 14, 16, 12, 32].map(w => ({ wch: w }));
+    if (wb.SheetNames.length) wb.Sheets[wb.SheetNames[0]] = ws; else XLSX.utils.book_append_sheet(wb, ws, 'KANDIDAT');
+    await writeFile(root, LIST_FILE, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+    return updated;
+  }
+
+  $('saveBtn').onclick = async () => {
+    hide('saveMsg');
+    const r = record();
+    if (!r.name) { show('saveMsg', 'bad', 'Fill in the full name first. It becomes the folder name.'); return; }
+    if (!canFolders) { show('saveMsg', 'bad', 'Open this file in Microsoft Edge or Google Chrome to save.'); return; }
+    if (!(await ensurePermission())) { show('saveMsg', 'bad', 'The app needs your permission to save into the OneDrive folder. Press Save again and choose Allow.'); return; }
+    $('saveBtn').disabled = true;
+    try {
+      if (edit.name !== r.name && await exists(root, r.name, 'dir') && !confirm('A folder called "' + r.name + '" already exists. Save this passport and data into that folder?')) return;
+      const dir = await root.getDirectoryHandle(r.name, { create: true });
+      const fmt = $('fmt').value, out = [];
+      for (const [key, prefix] of [['passport', 'PASPOR'], ['photo', 'FOTO']]) {
+        const s = scans[key]; if (!s) continue;
+        if (s.existing && !s.rotation) continue; // the photo already in the folder
+        if (s.savedTo === r.name + '|' + fmt + '|' + s.rotation) continue; // already saved, unchanged
+        const { blob, ext } = await scanBlob(s, key === 'photo' ? 'jpg' : fmt); // photos stay JPG so they show in the app and on the profile
+        const n = await freeName(dir, prefix + ' ' + r.name, ext); await writeFile(dir, n, blob); out.push(n);
+        s.savedTo = r.name + '|' + fmt + '|' + s.rotation;
+      }
+      const dn = 'DATA ' + r.name + '.xlsx', had = await exists(dir, dn);
+      await writeFile(dir, dn, dataSheet(r)); out.push(dn + (had ? ' (updated)' : ''));
+      if ($('makeProfile').checked) {
+        const pn = 'PROFIL ' + r.name + '.pdf', hadP = await exists(dir, pn);
+        await writeFile(dir, pn, profilePdf(r, scans.photo ? rotated(scans.photo.canvas, scans.photo.rotation) : null)); out.push(pn + (hadP ? ' (updated)' : ''));
+      }
+      if ($('makeEmployer').checked) {
+        const en = 'PROFIL EMPLOYER ' + r.name + '.pdf', hadE = await exists(dir, en);
+        await writeFile(dir, en, employerPdf(r, scans.photo ? rotated(scans.photo.canvas, scans.photo.rotation) : null, $('agency').value.trim())); out.push(en + (hadE ? ' (updated)' : ''));
+      }
+      let listNote;
+      try { listNote = ((await upsertList(r)) ? 'The candidate list row was updated.' : 'The candidate was added to the list.'); }
+      catch (e) { listNote = 'The list file <b>' + LIST_FILE + '</b> could not be updated. If it is open in Excel, close it and press Save again.'; }
+      lastSaved = r.name; $('shareNow').disabled = false; edit = { name: r.name, stage: r.status, since: r.since };
+      await indexOne(r.name);
+      show('saveMsg', 'good', 'Saved in <b>' + esc(r.name) + '</b>: ' + out.map(esc).join(', ') + '. ' + listNote + ' OneDrive uploads it shortly.');
+    } catch (e) { show('saveMsg', 'bad', 'Saving stopped: ' + esc(e.message || e)); }
+    finally { $('saveBtn').disabled = false; }
+  };
+  $('shareNow').onclick = async () => { if (!lastSaved) return; goTab('people'); await loadPeople(); await choose(lastSaved); goPane('send'); };
+  $('nextBtn').onclick = () => {
+    document.querySelectorAll('#tab-new input:not([type=checkbox]):not([type=file]), #tab-new textarea').forEach(i => { i.value = ''; i.classList.remove('okv', 'badv'); });
+    $('f_sex').value = ''; $('f_status').selectedIndex = 0; edit = { name: '', stage: '', since: '' };
+    scans.passport = null; scans.photo = null; lastSaved = null; $('shareNow').disabled = true;
+    $('readout').textContent = ''; $('readout').classList.add('hide'); ['expMsg', 'saveMsg', 'stageMsg'].forEach(hide);
+    updateAvatar(); updateWho(); setMode('passport'); window.scrollTo(0, 0);
+  };
+
+  // ---------- index of all folders (dashboard, list chips, alerts) ----------
+  async function readInfo(dir) {
+    const info = {};
+    try {
+      for await (const [n, h] of dir.entries()) if (h.kind === 'file' && /^DATA .*\.xlsx$/i.test(n)) {
+        const wb = XLSX.read(await (await h.getFile()).arrayBuffer(), { type: 'array' });
+        XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).forEach(([k, v]) => { if (k) info[String(k).split(' / ')[0]] = String(v); });
+        info.__has = true; break;
+      }
+    } catch (e) { }
+    return info;
+  }
+  async function scanFolder(name) {
+    const dir = await root.getDirectoryHandle(name), files = [];
+    for await (const [n, h] of dir.entries()) if (h.kind === 'file') files.push(n);
+    const info = await readInfo(dir);
+    const e = { r: recordFrom(info, name), hasData: !!info.__has, files, docs: docsIn(files), pay: files.includes(payFile(name)) ? await readPay(dir, name) : null };
+    index.set(name, e); return e;
+  }
+  async function indexOne(name) { try { await scanFolder(name); if (!people.includes(name)) { people.push(name); people.sort((a, b) => a.localeCompare(b)); } renderDash(); renderPeople(); } catch (e) { } }
+  async function listFolders() { const found = []; for await (const [n, h] of root.entries()) if (h.kind === 'directory' && !n.startsWith('_')) found.push(n); return found.sort((a, b) => a.localeCompare(b)); }
+  let building = null;
+  async function buildIndex(ask) {
+    if (building) return building;
+    building = (async () => {
+      if (!root) { $('dashSub').textContent = 'Choose the OneDrive folder at the top right to see where everyone stands.'; return; }
+      let ok = (await root.queryPermission({ mode: 'readwrite' })) === 'granted';
+      if (!ok && ask) ok = (await root.requestPermission({ mode: 'readwrite' })) === 'granted';
+      if (!ok) { $('dashSub').textContent = 'Press Refresh and allow the app to open your OneDrive folder.'; return; }
+      people = await listFolders();
+      const prog = $('dashProg'); prog.classList.remove('hide'); let done = 0;
+      const next = new Map(); const queue = people.slice();
+      const work = async () => { while (queue.length) { const n = queue.shift(); try { await scanFolder(n); next.set(n, index.get(n)); } catch (e) { } done++; prog.firstChild.style.width = (100 * done / Math.max(1, people.length)) + '%'; if (done % 25 === 0) $('dashSub').textContent = 'Reading folders: ' + done + ' of ' + people.length + '.'; } };
+      await Promise.all([work(), work(), work(), work(), work(), work()]);
+      index = next; indexed = true; prog.classList.add('hide');
+      renderDash(); renderPeople();
+    })();
+    try { await building; } finally { building = null; }
+  }
+  const stageOf = e => e.hasData ? (e.r.status || 'New') : '';
+  function alertsFor(name, e) {
+    const out = [], r = e.r, st = stageOf(e);
+    if (st === 'Cancelled') return out;
+    const ml = monthsLeft(r.exp);
+    if (r.exp && ml < 0) out.push({ sev: 3, cls: 'bad', pane: 'overview', text: 'Passport expired on ' + dmy(r.exp) });
+    else if (r.exp && ml < 6 && st !== 'Working') out.push({ sev: 2, cls: 'bad', pane: 'overview', text: 'Passport runs out on ' + dmy(r.exp) + ', less than 6 months away' });
+    const dt = daysTo(r.fly);
+    if (r.fly && dt >= 0 && dt <= 30 && stageIdx(st) < 6) {
+      const miss = ['VISA', 'TIKET'].filter(k => !e.docs.has(k)).map(k => DOCS.find(d => d.key === k).label.toLowerCase());
+      if (miss.length) out.push({ sev: dt <= 7 ? 3 : 2, cls: dt <= 7 ? 'bad' : 'warn', pane: 'docs', text: 'Flies ' + (dt === 0 ? 'today' : dt === 1 ? 'tomorrow' : 'in ' + dt + ' days') + ', no ' + miss.join(' or ') + ' in the folder' });
+    }
+    const ce = contractEnd(r), dc = daysTo(ce);
+    if (ce && stageIdx(st) >= 6 && dc <= 60) out.push({ sev: dc <= 30 ? 2 : 1, cls: dc < 0 ? 'bad' : 'warn', pane: 'overview', text: dc < 0 ? 'Contract ended on ' + dmy(ce) : 'Contract ends on ' + dmy(ce) + ', in ' + dc + ' days' });
+    const miss = missingFor(st, e.docs);
+    out.push(...payAlerts(e));
+    if (miss.length && st && st !== 'On hold') out.push({ sev: 1, cls: 'warn', pane: 'docs', text: 'Missing for ' + st + ': ' + miss.map(d => d.label).join(', ') });
+    return out;
+  }
+  function renderDash() {
+    if (!indexed) return;
+    const all = [...index.entries()], counts = {}; let none = 0;
+    all.forEach(([n, e]) => { const st = stageOf(e); if (!st) none++; else counts[st] = (counts[st] || 0) + 1; });
+    $('dashTitle').textContent = all.length + ' candidate' + (all.length === 1 ? '' : 's');
+    $('track').innerHTML = STAGES.map(st => '<li class="' + (counts[st] ? 'has' : '') + '"><button data-stage="' + esc(st) + '"><span class="n">' + (counts[st] || 0) + '</span><span class="node"></span><span class="lbl">' + esc(st) + '</span></button></li>').join('');
+    const other = Object.keys(counts).filter(k => !STAGES.includes(k) && !SIDE.includes(k));
+    $('trackOff').innerHTML = SIDE.concat(other).map(st => '<span>' + esc(st) + ': <button data-stage="' + esc(st) + '">' + (counts[st] || 0) + '</button></span>').join('') +
+      (none ? '<span>Not in the app yet: <button data-stage="__none">' + none + '</button></span>' : '');
+    document.querySelectorAll('#track button, #trackOff button').forEach(b => b.onclick = () => { $('stageFilter').value = b.dataset.stage; $('search').value = ''; goTab('people'); });
+    const needs = [];
+    all.forEach(([n, e]) => alertsFor(n, e).forEach(a => needs.push({ n, ...a })));
+    needs.sort((a, b) => b.sev - a.sev || a.n.localeCompare(b.n));
+    const urgent = needs.filter(a => a.sev >= 2).length;
+    $('navBadge').textContent = urgent; $('navBadge').classList.toggle('hide', !urgent);
+    $('dashSub').textContent = urgent ? urgent + ' thing' + (urgent === 1 ? ' needs' : 's need') + ' you soon. ' + (none ? none + ' older folder' + (none === 1 ? ' has' : 's have') + ' no app data yet.' : '') : 'Nothing urgent right now.' + (none ? ' ' + none + ' older folder' + (none === 1 ? ' has' : 's have') + ' no app data yet.' : '');
+    const li = a => '<li><span class="sev ' + a.cls + '"></span><span class="what"><b>' + esc(a.n) + '</b><span>' + esc(a.text) + '</span></span><button class="btn small" data-open="' + esc(a.n) + '" data-pane="' + (a.pane || 'overview') + '">Open</button></li>';
+    $('needs').innerHTML = needs.length ? needs.slice(0, 40).map(li).join('') + (needs.length > 40 ? '<li class="empty">And ' + (needs.length - 40) + ' more. Use the stage filter on Candidates to work through them.</li>' : '') : '<li class="empty">Nothing needs you. Passports, flights, payments and documents all look fine.</li>';
+    const fly = all.filter(([n, e]) => { const d = daysTo(e.r.fly); return e.r.fly && d >= 0 && d <= 30 && stageOf(e) !== 'Cancelled'; }).sort((a, b) => a[1].r.fly.localeCompare(b[1].r.fly));
+    $('flying').innerHTML = fly.length ? fly.map(([n, e]) => li({ n, cls: 'info', text: dmy(e.r.fly) + (e.r.country ? ' to ' + e.r.country : '') + (e.r.company ? ', ' + e.r.company : '') })).join('') : '<li class="empty">No flights in the next 30 days.</li>';
+    const dest = {}; all.forEach(([n, e]) => { const c = e.r.country; if (c && stageOf(e) !== 'Cancelled') dest[c] = (dest[c] || 0) + 1; });
+    const dk = Object.keys(dest).sort((a, b) => dest[b] - dest[a]);
+    $('dests').innerHTML = dk.length ? dk.map(c => '<span class="chip">' + esc(c) + ' ' + dest[c] + '</span>').join('') : '<span class="empty">No destinations yet.</span>';
+    document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => { goTab('people'); await choose(b.dataset.open); goPane(b.dataset.pane || 'overview'); });
+    renderMoney(all); fillCountries(all);
+  }
+  $('dashRefresh').onclick = () => buildIndex(true);
+  $('dashNew').onclick = () => goTab('new');
+
+  // ---------- candidates ----------
+  let people = [], chosen = null, chosenInfo = {}, fileHandles = [];
+  async function loadPeople() {
+    if (!root) { $('count').textContent = 'Choose the OneDrive folder first, at the top right.'; return; }
+    if (!(await ensurePermission())) return;
+    if (!indexed) { $('count').textContent = 'Reading the folders...'; people = await listFolders(); renderPeople(); await buildIndex(true); }
+    else renderPeople();
+  }
+  function renderPeople() {
+    const q = $('search').value.trim().toUpperCase(), f = $('stageFilter').value;
+    const list = filtered();
+    $('count').textContent = list.length === people.length ? people.length + ' candidates' : list.length + ' of ' + people.length + ' candidates';
+    const box = $('people'); box.innerHTML = '';
+    list.slice(0, 500).forEach(n => {
+      const e = index.get(n), b = document.createElement('button');
+      const al = e ? alertsFor(n, e) : [], top = al.sort((a, c) => c.sev - a.sev)[0];
+      b.innerHTML = (top ? '<span class="alert-dot' + (top.sev >= 2 ? '' : ' warn') + '" title="' + esc(top.text) + '"></span>' : '') + '<span class="nm">' + esc(n) + '</span>' + (e && stageOf(e) ? '<span class="chip">' + esc(stageOf(e)) + '</span>' : '');
+      if (chosen && chosen.name === n) b.setAttribute('aria-current', 'true'); b.onclick = () => choose(n); box.appendChild(b);
+    });
+    if (!list.length) box.innerHTML = '<div class="count" style="padding:10px 12px">No candidate matches. Change the stage or the name, or add someone on New candidate.</div>';
+  }
+  function filtered() {
+    const q = $('search').value.trim().toUpperCase(), f = $('stageFilter').value, c = $('countryFilter').value;
+    return people.filter(n => (!q || n.toUpperCase().includes(q)) && (!f || (indexed && (f === '__none' ? !index.get(n)?.hasData : index.get(n) && stageOf(index.get(n)) === f))) && (!c || (indexed && index.get(n) && (index.get(n).r.country || '').toUpperCase() === c)));
+  }
+  $('countryFilter').onchange = renderPeople;
+  $('search').oninput = renderPeople;
+  $('stageFilter').onchange = renderPeople;
+  async function choose(n) {
+    chosen = await root.getDirectoryHandle(n); renderPeople();
+    $('pName').textContent = n;
+    ['docChoose', 'docScan', 'docScanner', 'docCam', 'printFiles', 'shFiles', 'shMail', 'shWhats', 'pStage', 'pStageSave', 'pEdit', 'makeEmp', 'paySave', 'pmSave', 'pmProofBtn', 'ntSave', 'shAll', 'shPick'].forEach(id => $(id).disabled = false);
+    ['stageSaveMsg', 'empMsg', 'addMsg', 'shareMsg', 'printMsg', 'payMsg', 'payPlanMsg', 'noteMsg'].forEach(hide);
+    chosenInfo = await readInfo(chosen);
+    const r = recordFrom(chosenInfo, n);
+    const sub = [chosenInfo['Kewarganegaraan'], chosenInfo['Tanggal lahir'] ? 'born ' + chosenInfo['Tanggal lahir'] + (ageOf(r.dob) ? ' (' + ageOf(r.dob) + ')' : '') : '', chosenInfo['Negara tujuan'] ? 'for ' + chosenInfo['Negara tujuan'] : ''].filter(Boolean);
+    $('pSub').textContent = sub.join(', ') || 'No data sheet yet. Press Edit details to add the details.';
+    const st = chosenInfo.__has ? (r.status || 'New') : 'New';
+    if (![...$('pStage').options].some(o => o.value === st)) $('pStage').insertAdjacentHTML('beforeend', '<option>' + esc(st) + '</option>');
+    $('pStage').value = st;
+    $('shWa').value = r.phone || ''; $('shEmail').value = '';
+    await listFiles(); writeMessage();
+    await loadPay(); await loadNotes();
+  }
+  function renderChecklist() {
+    if (!chosen) return;
+    const names = fileHandles.map(h => h.name), have = docsIn(names), i = stageIdx($('pStage').value);
+    $('checklist').innerHTML = DOCS.map(d => {
+      const cls = have.has(d.key) ? 'have' : (i >= 0 && d.from <= i) ? 'need' : 'later';
+      return '<button class="doc ' + cls + '" data-doc="' + d.key + '"' + (cls === 'have' ? ' aria-disabled="true"' : '') + ' title="' + (cls === 'have' ? 'In the folder' : cls === 'need' ? 'Needed now: press to add' : 'Needed from ' + STAGES[d.from]) + '">' + esc(d.label) + '</button>';
+    }).join('');
+    $('checklist').querySelectorAll('.doc:not(.have)').forEach(b => b.onclick = () => { goPane('docs'); $('docType').value = b.dataset.doc; $('docType').scrollIntoView({ block: 'center' }); $('docType').focus(); });
+    const e = { r: recordFrom(chosenInfo, chosen.name), hasData: true, docs: have, files: names }; e.r.status = $('pStage').value;
+    const al = alertsFor(chosen.name, e).filter(a => a.sev >= 2);
+    $('pAlerts').innerHTML = al.map(a => '<div class="msg show ' + a.cls + '">' + esc(a.text) + '.</div>').join('');
+  }
+  $('pStage').onchange = renderChecklist;
+  $('pStageSave').onclick = async () => {
+    if (!chosen || !(await ensurePermission())) return;
+    const r = recordFrom(chosenInfo, chosen.name), old = chosenInfo.__has ? (r.status || 'New') : '', st = $('pStage').value;
+    r.status = st; if (st !== old || !r.since) r.since = todayIso();
+    $('pStageSave').disabled = true;
+    try {
+      await writeFile(chosen, 'DATA ' + chosen.name + '.xlsx', dataSheet(r));
+      let note = ''; try { await upsertList(r); } catch (e) { note = ' The list file ' + LIST_FILE + ' could not be updated; if it is open in Excel, close it and save again.'; }
+      chosenInfo = await readInfo(chosen); await indexOne(chosen.name);
+      show('stageSaveMsg', note ? 'warn' : 'good', esc(chosen.name) + ' is now at <b>' + esc(st) + '</b>.' + esc(note));
+      await listFiles();
+    } catch (e) { show('stageSaveMsg', 'bad', 'Saving the stage stopped: ' + esc(e.message || e)); }
+    finally { $('pStageSave').disabled = false; }
+  };
+  $('pEdit').onclick = async () => {
+    if (!chosen) return;
+    const r = recordFrom(chosenInfo, chosen.name); r.status = $('pStage').value;
+    $('nextBtn').click(); goTab('new');
+    const set = (id, v) => { $(id).value = v || ''; };
+    set('f_name', r.name); set('f_surname', r.surname); set('f_given', r.given); set('f_sex', r.sex); set('f_nat', r.nat); set('f_dob', r.dob); set('f_pob', r.pob); set('f_pno', r.pno);
+    set('f_exp', r.exp); set('f_iss', r.iss); set('f_office', r.office); set('f_phone', r.phone); set('f_email', r.email); set('f_rel', r.rel); set('f_marital', r.marital); set('f_addr', r.addr);
+    set('f_country', r.country); set('f_company', r.company); set('f_sponsor', r.sponsor); set('f_fly', r.fly); set('f_cstart', r.cstart); set('f_cmonths', r.cmonths); set('f_mandiri', r.mandiri); set('f_skills', r.skills); set('f_notes', r.notes);
+    set('f_lang', r.lang); set('f_xp', r.xp); set('f_height', r.height); set('f_weight', r.weight);
+    $('f_status').value = r.status || 'New';
+    edit = { name: r.name, stage: chosenInfo.__has ? (r.status || 'New') : '', since: r.since };
+    const ph = photoHandle(fileHandles);
+    if (ph) { try { const f = await ph.getFile(); const { canvas, ext } = await fileToCanvas(f); scans.photo = { file: f, ext, canvas, rotation: 0, existing: true }; updateAvatar(); drawStage(); } catch (e) { } }
+    expiryNote(); updateWho();
+    show('saveMsg', 'info', 'Editing <b>' + esc(r.name) + '</b>. Change what you need and press Save to OneDrive. The files stay as they are, and the data sheet and profiles are updated.');
+  };
+  const photoHandle = hs => hs.find(h => /^FOTO .*\.(jpe?g|png|webp)$/i.test(h.name)) || hs.find(h => /^(PAS )?FOTO.*\.(jpe?g|png|webp)$/i.test(h.name));
+  $('agency').value = localStorage.getItem('agency') || '';
+  $('agency').oninput = () => localStorage.setItem('agency', $('agency').value.trim());
+  $('makeEmp').onclick = async () => {
+    if (!chosen || !(await ensurePermission())) return;
+    const r = recordFrom(chosenInfo, chosen.name);
+    const ph = photoHandle(fileHandles); let canvas = null;
+    if (ph) { try { canvas = (await fileToCanvas(await ph.getFile())).canvas; } catch (e) { } }
+    const n = 'PROFIL EMPLOYER ' + chosen.name + '.pdf', had = await exists(chosen, n);
+    try {
+      await writeFile(chosen, n, employerPdf(r, canvas, $('agency').value.trim()));
+      await listFiles();
+      const box = [...$('files').querySelectorAll('input')].find(c => fileHandles[+c.dataset.i].name === n); if (box) box.checked = true; writeMessage();
+      const gaps = [['Experience', r.xp], ['Languages', r.lang], ['Height', r.height], ['Photo', canvas]].filter(g => !g[1]).map(g => g[0].toLowerCase());
+      show('empMsg', gaps.length ? 'warn' : 'good', (had ? 'Updated ' : 'Made ') + '<b>' + esc(n) + '</b> and ticked it for sharing.' + (gaps.length ? ' It has no ' + gaps.join(', ') + ' yet; add them with Edit details for a stronger profile.' : ''));
+    } catch (e) { show('empMsg', 'bad', 'The profile could not be made: ' + esc(e.message || e)); }
+  };
+  async function listFiles() {
+    fileHandles = []; for await (const [n, h] of chosen.entries()) if (h.kind === 'file') fileHandles.push(h);
+    fileHandles.sort((a, b) => a.name.localeCompare(b.name));
+    const ul = $('files'); ul.innerHTML = '';
+    if (!fileHandles.length) { ul.innerHTML = '<li class="count">This folder is empty.</li>'; }
+    fileHandles.forEach((h, i) => {
+      const li = document.createElement('li'); const id = 'fh' + i;
+      li.innerHTML = '<input type="checkbox" id="' + id + '" data-i="' + i + '"><label for="' + id + '" style="margin:0;color:var(--ink)">' + esc(h.name) + '</label>';
+      ul.appendChild(li);
+    });
+    ul.querySelectorAll('input').forEach(c => c.onchange = writeMessage);
+    $('selAll').checked = false;
+    renderChecklist();
+    const photo = photoHandle(fileHandles);
+    const a = $('pAvatar');
+    if (photo) { const url = URL.createObjectURL(await photo.getFile()); a.innerHTML = '<img alt="Candidate photo" src="' + url + '">'; } else a.textContent = 'No photo';
+    const e = index.get(chosen.name); if (e) { e.files = fileHandles.map(h => h.name); e.docs = docsIn(e.files); renderDash(); }
+  }
+  $('selAll').onchange = () => { $('files').querySelectorAll('input').forEach(c => c.checked = $('selAll').checked); writeMessage(); };
+  const ticked = () => [...$('files').querySelectorAll('input:checked')].map(c => fileHandles[+c.dataset.i]);
+  function writeMessage() {
+    if (!chosen) return;
+    const i = chosenInfo, lines = ['Candidate: ' + chosen.name];
+    if (i['Jenis kelamin']) lines.push('Sex: ' + i['Jenis kelamin']);
+    if (i['Tanggal lahir']) lines.push('Date of birth: ' + i['Tanggal lahir']);
+    if (i['Kewarganegaraan']) lines.push('Nationality: ' + i['Kewarganegaraan']);
+    if ($('shPass').checked && i['Nomor paspor']) lines.push('Passport: ' + i['Nomor paspor'] + (i['Berlaku sampai'] ? ', valid until ' + i['Berlaku sampai'] : ''));
+    else if (i['Berlaku sampai']) lines.push('Passport valid until: ' + i['Berlaku sampai']);
+    if (i['Keahlian']) lines.push('Skills: ' + i['Keahlian']);
+    if (i['Pengalaman']) lines.push('Experience: ' + i['Pengalaman']);
+    if (i['Bahasa']) lines.push('Languages: ' + i['Bahasa']);
+    if (i['Negara tujuan']) lines.push('Destination: ' + i['Negara tujuan']);
+    const f = ticked(); if (f.length) lines.push('', 'Files: ' + f.map(h => h.name).join(', '));
+    $('shText').value = lines.join('\n'); updTicked();
+  }
+  $('shPass').onchange = writeMessage;
+
+  // add documents
+  $('docChoose').onclick = () => $('docFiles').click();
+  $('docFiles').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (files.length) await addFiles(files, false);
+  };
+  $('docCam').onclick = async () => {
+    try { await startCam($('docVideo')); $('docCamWrap').classList.remove('hide'); }
+    catch (e) { show('addMsg', 'bad', 'The camera did not start. Check that a camera is connected and that Edge may use it.'); }
+  };
+  $('docCamStop').onclick = stopCam;
+  $('docSnap').onclick = async () => {
+    const c = grab($('docVideo')); stopCam();
+    const fmt = $('docFmt').value, blob = fmt === 'pdf' ? pdfBlob(c) : await jpegBlob(c);
+    const n = await freeName(chosen, $('docType').value + ' ' + chosen.name, fmt); await writeFile(chosen, n, blob);
+    show('addMsg', 'good', 'Scanned and added ' + esc(n) + '.'); await listFiles(); writeMessage();
+  };
+
+  // share
+  function waNumber(s) { let d = s.replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d; }
+  $('shFiles').onclick = async () => {
+    const hs = ticked();
+    if (!hs.length) { show('shareMsg', 'warn', 'Tick at least one file in the list above first.'); return; }
+    const files = await Promise.all(hs.map(h => h.getFile()));
+    const data = { files, title: chosen.name, text: $('shText').value };
+    if (DESK) {
+      const r = await DESK.shareFolder(chosen.name, await Promise.all(files.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+      show('shareMsg', r.ok ? 'good' : 'bad', r.ok ? 'A window opened with copies of the ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '. Drag them into your email or WhatsApp chat. Nothing is sent until you press send there.' : 'The files could not be copied: ' + esc(r.message || ''));
+      return;
+    }
+    if (!navigator.canShare || !navigator.canShare({ files })) { show('shareMsg', 'warn', 'This browser cannot attach files to the share window. Use the email or WhatsApp draft and attach the files from the candidate\'s OneDrive folder.'); return; }
+    try { await navigator.share(data); show('shareMsg', 'good', 'The share window opened with ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '. It goes out only when you press send in the app you picked.'); }
+    catch (e) { if (e.name !== 'AbortError') show('shareMsg', 'bad', 'The share window did not open: ' + esc(e.message)); }
+  };
+  $('shMail').onclick = async () => {
+    const to = $('shEmail').value.trim();
+    const hs = ticked();
+    if (DESK && hs.length) {
+      const files = await Promise.all(hs.map(async h => { const f = await h.getFile(); return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }; }));
+      const r = await DESK.outlookDraft({ to, subject: 'Candidate: ' + chosen.name, body: $('shText').value, folder: chosen.name, files });
+      if (r.ok) { show('shareMsg', 'good', 'An Outlook draft opened with the message and ' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' attached. It goes out only when you press Send in Outlook.'); return; }
+    }
+    const url = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent('Candidate: ' + chosen.name) + '&body=' + encodeURIComponent($('shText').value);
+    window.__lastUrl = url; window.location.href = url;
+    show('shareMsg', 'info', 'Your email app opened a draft with the message. Attach the files from the candidate\'s OneDrive folder, then press send.');
+  };
+  $('shWhats').onclick = () => {
+    const n = waNumber($('shWa').value);
+    const url = 'https://wa.me/' + n + '?text=' + encodeURIComponent($('shText').value);
+    window.__lastUrl = url; window.open(url, '_blank', 'noopener');
+    show('shareMsg', 'info', n ? 'WhatsApp opened a chat with the message ready. Attach the files there, then press send.' : 'WhatsApp opened with the message ready. Pick the chat, attach the files, then press send.');
+  };
+
+
+  // ---------- scanner folder ----------
+  // A browser can't drive a scanner itself, so the app picks up the newest file from the folder the scanner saves to.
+  let scanDir = null; kvGet('scanDir').then(h => { if (h) scanDir = h; });
+  async function newestScan(forcePick) {
+    try {
+      if (!scanDir || forcePick) { scanDir = await window.showDirectoryPicker({ id: 'scanner', mode: 'read' }); await kvSet('scanDir', scanDir); }
+      if ((await scanDir.queryPermission({ mode: 'read' })) !== 'granted' && (await scanDir.requestPermission({ mode: 'read' })) !== 'granted') return { err: 'The app needs permission to read the scanner folder. Press From scanner again and choose Allow.' };
+      let best = null;
+      for await (const [n, h] of scanDir.entries()) {
+        if (h.kind !== 'file' || !/\.(jpe?g|png|webp|bmp|pdf)$/i.test(n)) continue;
+        const f = await h.getFile(); if (!best || f.lastModified > best.lastModified) best = f;
+      }
+      if (!best) return { err: 'There are no scans in <b>' + esc(scanDir.name) + '</b> yet. Scan the page with your scanner, then press From scanner again. To use another folder, hold Shift while pressing From scanner.' };
+      return { file: best };
+    } catch (e) { return { err: e.name === 'AbortError' ? null : 'The scanner folder could not be opened: ' + esc(e.message) }; }
+  }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : new Date(t).toLocaleString('en-GB'); };
+  $('fromScanner').onclick = async ev => {
+    const r = await newestScan(ev.shiftKey);
+    if (r.err) { show('stageMsg', 'warn', r.err); return; }
+    if (!r.file) return;
+    await loadScan(r.file);
+    if (mode === 'photo') show('stageMsg', 'good', 'Using the newest scan from ' + esc(scanDir.name) + ': ' + esc(r.file.name) + ', ' + ago(r.file.lastModified) + '.');
+  };
+  $('docScanner').onclick = async ev => {
+    const r = await newestScan(ev.shiftKey);
+    if (r.err) { show('addMsg', 'warn', r.err); return; }
+    if (!r.file) return;
+    const ext = (r.file.name.match(/\.([a-z0-9]+)$/i) || [, 'jpg'])[1].toLowerCase();
+    let blob = r.file, outExt = ext === 'jpeg' ? 'jpg' : ext;
+    if ($('docFmt').value === 'pdf' && ext !== 'pdf') { const { canvas } = await fileToCanvas(r.file); blob = pdfBlob(canvas); outExt = 'pdf'; }
+    const n = await freeName(chosen, $('docType').value + ' ' + chosen.name, outExt); await writeFile(chosen, n, blob);
+    show('addMsg', 'good', 'Added ' + esc(n) + ' from the newest scan (' + esc(r.file.name) + ', ' + ago(r.file.lastModified) + ').'); await listFiles(); writeMessage();
+  };
+
+  // ---------- printing ----------
+  // Every page is turned into a picture and printed from one page, so it works the same in Edge and in the Windows program.
+  async function canvasesOf(blob, isPdf) {
+    if (!isPdf) { const bmp = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0); return [c]; }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+    const pdf = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise, out = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 30); i++) {
+      const page = await pdf.getPage(i), vp = page.getViewport({ scale: 2 });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; out.push(c);
+    }
+    return out;
+  }
+  function printHtml(urls) {
+    return '<!doctype html><html><head><meta charset="utf-8"><title>Bali Mars App</title><style>@page{size:A4;margin:8mm}html,body{margin:0}' +
+      '.p{height:281mm;display:flex;align-items:center;justify-content:center;page-break-after:always;break-after:page}.p:last-child{page-break-after:auto;break-after:auto}' +
+      'img{max-width:100%;max-height:281mm;object-fit:contain}</style></head><body>' + urls.map(u => '<div class="p"><img src="' + u + '"></div>').join('') + '</body></html>';
+  }
+  async function printPages(canvases) {
+    const urls = canvases.map(c => c.toDataURL('image/jpeg', 0.92));
+    window.__printed = (window.__printed || 0) + 1;
+    if (DESK) return DESK.print(printHtml(urls));
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    fr.onload = () => { setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); }, 300); setTimeout(() => fr.remove(), 120000); };
+    fr.srcdoc = printHtml(urls); document.body.appendChild(fr);
+  }
+  $('printProfile').onclick = async () => {
+    const r = record();
+    if (!r.name) { show('saveMsg', 'warn', 'Fill in the candidate details first, then press Print profile.'); return; }
+    show('saveMsg', 'info', 'The print window is opening with the profile. Pick your printer there.');
+    try { await printPages(await canvasesOf(profilePdf(r, scans.photo ? rotated(scans.photo.canvas, scans.photo.rotation) : null), true)); }
+    catch (e) { show('saveMsg', 'bad', 'Printing stopped: ' + esc(e.message || e)); }
+  };
+  $('printFiles').onclick = async () => {
+    const hs = ticked(); if (!hs.length) { show('printMsg', 'warn', 'Tick the files to print first.'); return; }
+    const ok = hs.filter(h => /\.(pdf|jpe?g|png|webp)$/i.test(h.name)), skip = hs.filter(h => !ok.includes(h));
+    const skipNote = skip.length ? 'Word and Excel files can\'t print from here; open them from the OneDrive folder to print: ' + skip.map(h => esc(h.name)).join(', ') + '.' : '';
+    if (!ok.length) { show('printMsg', 'warn', skipNote); return; }
+    $('printFiles').disabled = true; show('printMsg', 'info', '<span class="spin"></span>Getting ' + ok.length + ' file' + (ok.length > 1 ? 's' : '') + ' ready to print.');
+    try {
+      const pages = []; for (const h of ok) pages.push(...await canvasesOf(await h.getFile(), /\.pdf$/i.test(h.name)));
+      show('printMsg', skip.length ? 'warn' : 'info', 'The print window is opening with ' + ok.length + ' file' + (ok.length > 1 ? 's' : '') + ' together. Pick your printer there. ' + skipNote);
+      await printPages(pages);
+    } catch (e) { show('printMsg', 'bad', 'Printing stopped: ' + esc(e.message || e)); }
+    finally { $('printFiles').disabled = false; }
+  };
+
+  // ---------- direct scanning (Windows program only) ----------
+  async function scanNow(msgEl) {
+    show(msgEl, 'info', '<span class="spin"></span>The Windows scan window is opening. Pick your scanner there and press Scan. If you don\'t see it, look on the taskbar.');
+    const r = await DESK.scan();
+    if (r.ok) { hide(msgEl); return new File([r.bytes], 'scan.jpg', { type: 'image/jpeg', lastModified: Date.now() }); }
+    const why = { cancel: 'The scan was cancelled.', nodevice: 'Windows found no scanner. Check that it is switched on and connected, and that its driver is installed. You can also scan with the scanner\'s own software and press From scanner folder.', error: 'The scan didn\'t work: ' + esc(r.message || '') + '. You can also scan with the scanner\'s own software and press From scanner folder.' };
+    show(msgEl, r.reason === 'cancel' ? 'info' : 'warn', why[r.reason] || why.error); return null;
+  }
+  if (DESK) {
+    $('scanBtn').classList.remove('hide'); $('docScan').classList.remove('hide');
+    $('shareNote').textContent = 'Share ticked files opens a window with copies of the ticked files, ready to drag into email or WhatsApp. Open email draft attaches the ticked files in Outlook if you have it. Nothing is sent until you press send.';
+    $('fromScanner').textContent = 'From scanner folder'; $('docScanner').textContent = 'From scanner folder';
+    $('scanBtn').onclick = async () => { const f = await scanNow('stageMsg'); if (f) loadScan(f); };
+    $('docScan').onclick = async () => {
+      const f = await scanNow('addMsg'); if (!f) return;
+      const fmt = $('docFmt').value, blob = fmt === 'pdf' ? pdfBlob((await fileToCanvas(f)).canvas) : f;
+      const n = await freeName(chosen, $('docType').value + ' ' + chosen.name, fmt); await writeFile(chosen, n, blob);
+      show('addMsg', 'good', 'Scanned and added ' + esc(n) + '.'); await listFiles(); writeMessage();
+    };
+  }
+
+  // ================= v5: sections, payments, notes, quick search, drag and drop, client list =================
+
+  // ---------- candidate sections ----------
+  function goPane(p) {
+    document.querySelectorAll('.subtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pane === p)));
+    document.querySelectorAll('.pane').forEach(d => d.classList.toggle('hide', d.dataset.pane !== p));
+  }
+  document.querySelectorAll('.subtabs button').forEach(b => b.onclick = () => goPane(b.dataset.pane));
+
+  // ---------- money helpers ----------
+  const DEC = cur => (cur === 'IDR' ? 1 : 100);
+  function parseAmt(s, cur) {
+    if (typeof s === 'number') return s;
+    s = String(s || '').replace(/[^\d.,]/g, ''); if (!s) return 0;
+    if ((cur || 'IDR') === 'IDR') return parseInt(s.replace(/[.,]/g, ''), 10) || 0;
+    const m = s.match(/^(.*)[.,](\d{1,2})$/), whole = (m ? m[1] : s).replace(/[.,]/g, '');
+    return parseFloat(whole + (m ? '.' + m[2] : '')) || 0;
+  }
+  const round = (n, cur) => Math.round((n || 0) * DEC(cur)) / DEC(cur);
+  const plain = (n, cur) => (cur === 'IDR' ? round(n, cur).toLocaleString('id-ID') : round(n, cur).toLocaleString('en-US', { maximumFractionDigits: 2 }));
+  const money = (n, cur) => { cur = cur || 'IDR'; return (cur === 'IDR' ? 'Rp ' : cur + ' ') + plain(n, cur); };
+  function addMonths(iso, m) {
+    if (!iso) return ''; const [y, mo, d] = iso.split('-').map(Number); const t = new Date(y, mo - 1 + m, 1);
+    const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(Math.min(d, last)).padStart(2, '0');
+  }
+  function terbilang(n) {
+    const s = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    const t = x => x < 12 ? s[x] : x < 20 ? t(x - 10) + ' belas' : x < 100 ? t(Math.floor(x / 10)) + ' puluh' + (x % 10 ? ' ' + t(x % 10) : '') :
+      x < 200 ? 'seratus' + (x > 100 ? ' ' + t(x - 100) : '') : x < 1000 ? t(Math.floor(x / 100)) + ' ratus' + (x % 100 ? ' ' + t(x % 100) : '') :
+      x < 2000 ? 'seribu' + (x > 1000 ? ' ' + t(x - 1000) : '') : x < 1e6 ? t(Math.floor(x / 1000)) + ' ribu' + (x % 1000 ? ' ' + t(x % 1000) : '') :
+      x < 1e9 ? t(Math.floor(x / 1e6)) + ' juta' + (x % 1e6 ? ' ' + t(x % 1e6) : '') : x < 1e12 ? t(Math.floor(x / 1e9)) + ' miliar' + (x % 1e9 ? ' ' + t(x % 1e9) : '') :
+      t(Math.floor(x / 1e12)) + ' triliun' + (x % 1e12 ? ' ' + t(x % 1e12) : '');
+    n = Math.floor(Math.abs(n || 0)); const w = n === 0 ? 'nol' : t(n);
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }
+
+  // ---------- payment plan: stored in PEMBAYARAN <NAME>.xlsx in the candidate's folder ----------
+  const payFile = n => 'PEMBAYARAN ' + n + '.xlsx';
+  const PLAN_LBL = { full: 'Full payment', half: 'Half now, half later', inst: 'Instalments', loan: 'Bank loan', salary: 'Salary deduction after departure' };
+  const PK = [['total', 'Biaya total / Total fee'], ['cur', 'Mata uang / Currency'], ['plan', 'Cara bayar / Payment plan'], ['due', 'Jatuh tempo / Due date'],
+    ['due2', 'Jatuh tempo kedua / Second half due'], ['count', 'Jumlah cicilan / Number of payments'], ['bank', 'Bank'], ['loan', 'Pinjaman bank / Bank loan'],
+    ['loanStatus', 'Status pinjaman / Loan status'], ['loanDue', 'Pencairan / Loan payout date'], ['ownDue', 'Bagian sendiri / Own part due']];
+  const PDATES = new Set(['due', 'due2', 'loanDue', 'ownDue']);
+  const HIST_HEAD = ['No', 'Tanggal / Date', 'Jumlah / Amount', 'Dibayar oleh / Paid by', 'Cara / Method', 'Catatan / Note', 'Kwitansi / Receipt', 'Bukti / Proof'];
+  async function readPay(dir, name) {
+    try {
+      const h = await dir.getFileHandle(payFile(name));
+      const wb = XLSX.read(await (await h.getFile()).arrayBuffer(), { type: 'array' });
+      const p = { plan: 'full', cur: 'IDR', list: [] }, raw = {};
+      const s1 = wb.Sheets['RINGKASAN'] || wb.Sheets[wb.SheetNames[0]];
+      XLSX.utils.sheet_to_json(s1, { header: 1, defval: '' }).forEach(([k, v]) => { const key = PK.find(x => x[1].split(' / ')[0] === String(k).split(' / ')[0]); if (key) raw[key[0]] = v; });
+      p.cur = String(raw.cur || 'IDR').trim().toUpperCase() || 'IDR';
+      PK.forEach(([k]) => { if (k === 'cur') return; let v = raw[k]; if (v == null) v = ''; if (PDATES.has(k)) v = isoOf(String(v)) || ''; p[k] = v; });
+      p.total = parseAmt(p.total, p.cur); p.loan = parseAmt(p.loan, p.cur);
+      p.plan = Object.keys(PLAN_LBL).find(k => k === p.plan || PLAN_LBL[k] === p.plan) || 'full';
+      p.loanStatus = p.loanStatus || 'Applying'; p.count = String(p.count || ''); p.bank = String(p.bank || '');
+      const s2 = wb.Sheets['RIWAYAT'];
+      if (s2) XLSX.utils.sheet_to_json(s2, { header: 1, defval: '' }).slice(1).forEach(r => {
+        if (!r[1] && !r[2]) return;
+        p.list.push({ no: r[0], date: isoOf(String(r[1])) || String(r[1]), amt: parseAmt(r[2], p.cur), by: String(r[3] || ''), how: String(r[4] || ''), note: String(r[5] || ''), receipt: String(r[6] || ''), proof: String(r[7] || '') });
+      });
+      return p;
+    } catch (e) { return null; }
+  }
+  function schedule(p) {
+    const T = p.total || 0, out = [], cur = p.cur; if (!T) return out;
+    const n = Math.max(1, Math.min(60, parseInt(p.count, 10) || 1));
+    const split = (amt, k) => { const base = Math.floor(amt * DEC(cur) / k) / DEC(cur); return Array.from({ length: k }, (_, i) => i < k - 1 ? base : round(amt - base * (k - 1), cur)); };
+    if (p.plan === 'half') { const [a, b] = split(T, 2); out.push({ date: p.due, amt: a, lbl: 'First half' }, { date: p.due2, amt: b, lbl: 'Second half' }); }
+    else if (p.plan === 'inst' || p.plan === 'salary') split(T, n).forEach((a, i) => out.push({ date: p.due ? addMonths(p.due, i) : '', amt: a, lbl: (p.plan === 'salary' ? 'Salary deduction ' : 'Instalment ') + (i + 1) + ' of ' + n }));
+    else if (p.plan === 'loan') {
+      const L = Math.min(T, p.loan || 0);
+      if (L) out.push({ date: p.loanDue, amt: L, lbl: 'Bank loan payout' + (p.bank ? ', ' + p.bank : ''), loan: true });
+      if (T - L > 0) out.push({ date: p.ownDue, amt: round(T - L, cur), lbl: "Candidate's own part" });
+    } else out.push({ date: p.due, amt: T, lbl: 'Full payment' });
+    return out;
+  }
+  function payState(p) {
+    const items = schedule(p), list = p.list || [], today = todayIso();
+    const paid = list.reduce((s, x) => s + (x.amt || 0), 0);
+    // A bank's payout covers the loan line first; everything else covers the candidate's own lines in date order.
+    let pool = paid, loanPool = 0;
+    if (p.plan === 'loan') { loanPool = list.filter(x => x.by === 'Bank loan').reduce((s, x) => s + x.amt, 0); pool = paid - loanPool; }
+    let overdue = 0, next = null, lateSince = '';
+    items.forEach(it => {
+      let have = it.loan ? loanPool : pool; const c = Math.max(0, Math.min(it.amt, have));
+      if (it.loan) loanPool -= c; else pool -= c;
+      it.covered = c;
+      it.status = c >= it.amt - 0.005 ? 'paid' : (it.date && it.date < today) ? 'late' : (it.date && daysTo(it.date) <= 7) ? 'soon' : 'open';
+      if (it.status === 'late') { overdue += it.amt - c; if (!lateSince) lateSince = it.date; }
+      if (!next && it.status !== 'paid') next = it;
+    });
+    // money left in either pool (for example a bigger payment than planned) still counts toward the total
+    const owed = Math.max(0, round((p.total || 0) - paid, p.cur));
+    return { items, paid: round(paid, p.cur), owed, overdue: round(overdue, p.cur), next, lateSince, pct: p.total ? Math.min(100, 100 * paid / p.total) : 0 };
+  }
+  function payAlerts(e) {
+    const p = e.pay; if (!p || !p.total) return [];
+    const s = payState(p), out = [];
+    if (s.owed <= 0) return out;
+    if (s.overdue > 0) out.push({ sev: 2, cls: 'bad', pane: 'money', text: 'Payment of ' + money(s.overdue, p.cur) + ' was due on ' + dmy(s.lateSince) });
+    else if (s.next && s.next.status === 'soon') { const d = daysTo(s.next.date); out.push({ sev: 1, cls: 'warn', pane: 'money', text: 'Payment of ' + money(s.next.amt - s.next.covered, p.cur) + ' due ' + (d === 0 ? 'today' : d === 1 ? 'tomorrow' : 'on ' + dmy(s.next.date)) }); }
+    if (p.plan === 'loan' && p.loanStatus === 'Rejected') out.push({ sev: 2, cls: 'bad', pane: 'money', text: 'Bank loan rejected, so another way to pay is needed' });
+    return out;
+  }
+  function paySheets(p) {
+    const s = payState(p), wb = XLSX.utils.book_new();
+    const sum = [['PEMBAYARAN / PAYMENTS', ''], ['', '']];
+    PK.forEach(([k, lbl]) => {
+      if (k === 'plan') return sum.push([lbl, PLAN_LBL[p.plan]]);
+      if (['due2'].includes(k) && p.plan !== 'half') return;
+      if (k === 'count' && !['inst', 'salary'].includes(p.plan)) return;
+      if (['bank', 'loan', 'loanStatus', 'loanDue', 'ownDue'].includes(k) && p.plan !== 'loan') return;
+      if (k === 'due' && p.plan === 'loan') return;
+      const v = p[k]; sum.push([lbl, PDATES.has(k) ? dmy(v) : (k === 'total' || k === 'loan') ? round(v, p.cur) : v]);
+    });
+    sum.push(['', ''], ['Sudah dibayar / Paid', s.paid], ['Sisa / Still owed', s.owed], ['Terlambat / Overdue', s.overdue], ['Berikutnya / Next due', s.next ? (s.next.date ? dmy(s.next.date) + ', ' : '') + plain(s.next.amt - s.next.covered, p.cur) : '-'],
+      ['', ''], ['Diperbarui / Updated', new Date().toLocaleString('en-GB')]);
+    const w1 = XLSX.utils.aoa_to_sheet(sum); w1['!cols'] = [{ wch: 36 }, { wch: 40 }];
+    const w2 = XLSX.utils.aoa_to_sheet([HIST_HEAD, ...p.list.map((x, i) => [i + 1, dmy(x.date), round(x.amt, p.cur), x.by, x.how, x.note, x.receipt, x.proof])]);
+    w2['!cols'] = [6, 12, 16, 16, 16, 36, 34, 34].map(w => ({ wch: w }));
+    const w3 = XLSX.utils.aoa_to_sheet([['Tanggal / Date', 'Untuk / For', 'Jumlah / Amount', 'Status'], ...s.items.map(it => [dmy(it.date), it.lbl, round(it.amt, p.cur), it.status === 'paid' ? 'Paid' : it.status === 'late' ? 'Late' : it.covered ? 'Part paid' : 'Not paid yet'])]);
+    w3['!cols'] = [12, 34, 16, 12].map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, w1, 'RINGKASAN'); XLSX.utils.book_append_sheet(wb, w2, 'RIWAYAT'); XLSX.utils.book_append_sheet(wb, w3, 'JADWAL');
+    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  }
+
+  // ---------- payment screen ----------
+  let pay = null, proofFile = null;
+  function planFields() {
+    const pl = $('payPlan').value;
+    document.querySelectorAll('[data-plan]').forEach(d => d.classList.toggle('hide', !d.dataset.plan.split(' ').includes(pl)));
+    $('payDueLbl').textContent = pl === 'half' ? 'First half due' : pl === 'inst' ? 'First instalment due' : pl === 'salary' ? 'First deduction' : 'Due date';
+    $('payCountLbl').textContent = pl === 'salary' ? 'Number of months' : 'Number of instalments';
+    ownPart();
+  }
+  function ownPart() { const cur = $('payCur').value, T = parseAmt($('payTotal').value, cur), L = parseAmt($('payLoan').value, cur); $('payOwn').textContent = T ? money(Math.max(0, T - L), cur) : '-'; }
+  $('payPlan').onchange = planFields;
+  ['payTotal', 'payLoan', 'payCur'].forEach(id => $(id).addEventListener('input', ownPart));
+  ['payTotal', 'payLoan', 'pmAmt'].forEach(id => $(id).addEventListener('blur', () => { const cur = $('payCur').value, v = parseAmt($(id).value, cur); if (v) $(id).value = plain(v, cur); }));
+  function formPay() {
+    const cur = $('payCur').value;
+    return { total: parseAmt($('payTotal').value, cur), cur, plan: $('payPlan').value, due: $('payDue').value, due2: $('payDue2').value, count: $('payCount').value,
+      bank: $('payBank').value.trim(), loan: parseAmt($('payLoan').value, cur), loanStatus: $('payLoanStatus').value, loanDue: $('payLoanDue').value, ownDue: $('payOwnDue').value, list: pay ? pay.list : [] };
+  }
+  function fillPay(p) {
+    p = p || { plan: 'full', cur: 'IDR', list: [] };
+    $('payTotal').value = p.total ? plain(p.total, p.cur) : ''; $('payCur').value = p.cur || 'IDR'; $('payPlan').value = p.plan || 'full';
+    $('payDue').value = p.due || ''; $('payDue2').value = p.due2 || ''; $('payCount').value = p.count || ''; $('payBank').value = p.bank || '';
+    $('payLoan').value = p.loan ? plain(p.loan, p.cur) : ''; $('payLoanStatus').value = p.loanStatus || 'Applying'; $('payLoanDue').value = p.loanDue || ''; $('payOwnDue').value = p.ownDue || '';
+    $('pmDate').value = todayIso(); $('pmAmt').value = ''; $('pmBy').value = 'Candidate'; $('pmHow').value = 'Bank transfer'; $('pmNote').value = ''; proofFile = null; $('pmProofName').textContent = '';
+    planFields();
+  }
+  async function loadPay() { pay = chosen ? await readPay(chosen, chosen.name) : null; fillPay(pay); renderPay(); }
+  function renderPay() {
+    const badge = $('payBadge');
+    if (!pay || !pay.total) {
+      $('payBox').innerHTML = '<span class="empty">No payment plan yet. Fill in the fee and how it is paid, then press Save payment plan.</span>';
+      $('paySched').innerHTML = ''; $('payHist').innerHTML = '<li class="empty">No payments recorded yet.</li>'; badge.classList.add('hide'); return;
+    }
+    const s = payState(pay), c = pay.cur;
+    $('payBox').innerHTML = '<div class="k good"><span>Paid so far</span><b>' + money(s.paid, c) + '</b></div>' +
+      '<div class="k' + (s.owed ? '' : ' good') + '"><span>Still owed</span><b>' + money(s.owed, c) + '</b></div>' +
+      '<div class="k' + (s.overdue ? ' bad' : s.next && s.next.status === 'soon' ? ' warn' : '') + '"><span>' + (s.overdue ? 'Late' : 'Next payment') + '</span><b>' +
+      (s.overdue ? money(s.overdue, c) : s.next ? money(s.next.amt - s.next.covered, c) : 'All paid') + '</b>' + (s.overdue ? '<span>Due since ' + dmy(s.lateSince) + '</span>' : s.next && s.next.date ? '<span>Due ' + dmy(s.next.date) + '</span>' : '') + '</div>' +
+      '<div class="bar" title="' + Math.round(s.pct) + '% paid"><i style="width:' + s.pct + '%"></i></div>';
+    $('paySched').innerHTML = s.items.map(it => '<li><span class="when">' + (it.date ? dmy(it.date) : 'No date') + '</span><span class="lbl">' + esc(it.lbl) + '</span><span class="amt">' + money(it.amt, c) + '</span><span class="tag ' + it.status + '">' +
+      (it.status === 'paid' ? 'Paid' : it.status === 'late' ? 'Late' : it.status === 'soon' ? 'Due soon' : it.covered ? 'Part paid' : 'Not paid yet') + '</span></li>').join('') +
+      (pay.plan === 'loan' ? '<li><span class="when"></span><span class="lbl">Loan status at ' + esc(pay.bank || 'the bank') + '</span><span class="tag ' + (pay.loanStatus === 'Rejected' ? 'late' : pay.loanStatus === 'Paid out' ? 'paid' : 'soon') + '">' + esc(pay.loanStatus) + '</span></li>' : '');
+    $('payHist').innerHTML = pay.list.length ? pay.list.map((x, i) => '<li><span class="sev info"></span><span class="what"><b>' + money(x.amt, c) + ' on ' + dmy(x.date) + '</b><span>' +
+      esc([x.by, x.how, x.note].filter(Boolean).join(', ')) + '</span></span>' + (x.receipt ? '<button class="btn small" data-rc="' + i + '">Print receipt</button>' : '') + '<button class="btn small" data-rm="' + i + '">Remove</button></li>').reverse().join('') : '<li class="empty">No payments recorded yet.</li>';
+    $('payHist').querySelectorAll('[data-rc]').forEach(b => b.onclick = () => printReceipt(+b.dataset.rc));
+    $('payHist').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => removePayment(+b.dataset.rm));
+    const late = s.overdue > 0 || (pay.plan === 'loan' && pay.loanStatus === 'Rejected' && s.owed > 0);
+    badge.textContent = '!'; badge.classList.toggle('hide', !late);
+  }
+  async function writePay(p) {
+    await writeFile(chosen, payFile(chosen.name), paySheets(p));
+    pay = p; const e = index.get(chosen.name); if (e) { e.pay = p; if (!e.files.includes(payFile(chosen.name))) e.files.push(payFile(chosen.name)); }
+    renderPay(); renderDash(); renderPeople();
+  }
+  $('paySave').onclick = async () => {
+    if (!chosen || !(await ensurePermission())) return;
+    const p = formPay();
+    if (!p.total) { show('payPlanMsg', 'warn', 'Fill in the total fee first.'); return; }
+    if (p.plan === 'loan' && p.loan > p.total) { show('payPlanMsg', 'warn', 'The loan is bigger than the total fee. Check both amounts.'); return; }
+    if (['inst', 'salary'].includes(p.plan) && !(parseInt(p.count, 10) > 0)) { show('payPlanMsg', 'warn', 'Fill in how many ' + (p.plan === 'salary' ? 'months' : 'instalments') + '.'); return; }
+    $('paySave').disabled = true;
+    try { await writePay(p); show('payPlanMsg', 'good', 'Saved the payment plan in <b>' + esc(payFile(chosen.name)) + '</b>.'); await listFiles(); }
+    catch (e) { show('payPlanMsg', 'bad', 'Saving the plan stopped: ' + esc(e.message || e) + '. If the file is open in Excel, close it and try again.'); }
+    finally { $('paySave').disabled = false; }
+  };
+  $('pmProofBtn').onclick = () => $('pmProof').click();
+  $('pmProof').onchange = e => { proofFile = e.target.files[0] || null; e.target.value = ''; $('pmProofName').textContent = proofFile ? proofFile.name : ''; };
+  $('pmBy').onchange = () => { if ($('pmBy').value === 'Bank loan') $('pmHow').value = 'Bank transfer'; };
+  $('pmSave').onclick = async () => {
+    if (!chosen || !(await ensurePermission())) return;
+    if (!pay || !pay.total) { show('payMsg', 'warn', 'Save the payment plan above first, so the app knows the total fee.'); return; }
+    const cur = pay.cur, amt = parseAmt($('pmAmt').value, cur), date = $('pmDate').value || todayIso();
+    if (!amt) { show('payMsg', 'warn', 'Fill in the amount that was paid.'); return; }
+    const before = payState(pay);
+    if (amt > before.owed + 0.005 && !confirm('This is more than the ' + money(before.owed, cur) + ' still owed. Record it anyway?')) return;
+    $('pmSave').disabled = true;
+    try {
+      const x = { date, amt: round(amt, cur), by: $('pmBy').value, how: $('pmHow').value, note: $('pmNote').value.trim(), receipt: '', proof: '' };
+      const no = pay.list.length + 1, dd = dmy(date).replace(/\//g, '-');
+      if (proofFile) { const ext = (proofFile.name.match(/\.([a-z0-9]+)$/i) || [, 'jpg'])[1].toLowerCase(); x.proof = await freeName(chosen, 'BUKTI BAYAR ' + chosen.name + ' ' + dd, ext); await writeFile(chosen, x.proof, proofFile); }
+      const p = { ...pay, list: pay.list.concat([x]) };
+      if (x.by === 'Bank loan' && p.plan === 'loan' && p.loanStatus !== 'Paid out') p.loanStatus = 'Paid out';
+      if ($('pmReceipt').checked) { x.receipt = await freeName(chosen, 'KWITANSI ' + chosen.name + ' ' + String(no).padStart(2, '0'), 'pdf'); await writeFile(chosen, x.receipt, receiptPdf(chosen.name, p, x, no)); }
+      await writePay(p); fillPay(p); await listFiles();
+      const s = payState(p);
+      show('payMsg', 'good', 'Recorded ' + money(x.amt, cur) + '.' + (x.receipt ? ' Receipt saved as <b>' + esc(x.receipt) + '</b>.' : '') + (x.proof ? ' Proof saved as <b>' + esc(x.proof) + '</b>.' : '') + ' ' + (s.owed ? money(s.owed, cur) + ' is still owed.' : 'Everything is paid.'));
+    } catch (e) { show('payMsg', 'bad', 'Recording stopped: ' + esc(e.message || e) + '. If the payment file is open in Excel, close it and try again.'); }
+    finally { $('pmSave').disabled = false; }
+  };
+  async function removePayment(i) {
+    const x = pay.list[i]; if (!x || !confirm('Remove the payment of ' + money(x.amt, pay.cur) + ' on ' + dmy(x.date) + ' from the history? Its receipt file stays in the folder.')) return;
+    const p = { ...pay, list: pay.list.filter((_, j) => j !== i) };
+    try { await writePay(p); show('payMsg', 'good', 'Removed that payment from the history.'); }
+    catch (e) { show('payMsg', 'bad', 'Removing stopped: ' + esc(e.message || e)); }
+  }
+  async function printReceipt(i) {
+    const x = pay.list[i]; if (!x || !x.receipt) return;
+    try { const h = await chosen.getFileHandle(x.receipt); await printPages(await canvasesOf(await h.getFile(), true)); show('payMsg', 'info', 'The print window is opening with the receipt.'); }
+    catch (e) { show('payMsg', 'bad', 'The receipt ' + esc(x.receipt) + ' could not be opened. It may have been renamed or moved.'); }
+  }
+  function receiptPdf(name, p, x, no) {
+    const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' }), W = 210, cur = p.cur;
+    const agency = $('agency').value.trim() || 'Bali Mars';
+    const s = payState(p);
+    doc.setFillColor(16, 23, 61); doc.rect(0, 0, W, 26, 'F'); doc.setFillColor(56, 214, 240); doc.rect(0, 26, W, 1.2, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text(agency, 14, 16);
+    doc.setFontSize(12); doc.setTextColor(150, 235, 250); doc.text('KWITANSI / RECEIPT', W - 14, 12, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(210, 215, 245);
+    doc.text('No. BM-' + x.date.replace(/-/g, '') + '-' + String(no).padStart(2, '0'), W - 14, 19, { align: 'right' });
+    let y = 40; doc.setTextColor(40, 44, 70);
+    const row = (k, v, big) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(110, 116, 150); doc.text(k, 14, y);
+      doc.setFont('helvetica', big ? 'bold' : 'normal'); doc.setFontSize(big ? 15 : 11); doc.setTextColor(25, 28, 52);
+      const lines = doc.splitTextToSize(String(v), W - 80); doc.text(lines, 66, y); y += Math.max(9, lines.length * (big ? 7 : 5.5) + 3.5); };
+    row('Telah terima dari / Received from', name + (x.by && x.by !== 'Candidate' ? ' (' + x.by.toLowerCase() + ')' : ''));
+    row('Uang sejumlah / Amount', money(x.amt, cur), true);
+    if (cur === 'IDR') { doc.setFont('helvetica', 'italic'); doc.setFontSize(10); doc.setTextColor(70, 76, 110); const l = doc.splitTextToSize(terbilang(x.amt) + ' rupiah', W - 80); doc.text(l, 66, y - 4); y += l.length * 5 + 2; }
+    row('Untuk / For', 'Placement fee, ' + PLAN_LBL[p.plan].toLowerCase() + (x.note ? ', ' + x.note : ''));
+    row('Cara bayar / Method', x.how || '-');
+    row('Dibayar / Paid so far', money(s.paid, cur) + ' of ' + money(p.total, cur) + (s.owed ? ', still owed ' + money(s.owed, cur) : ', paid in full'));
+    const d = new Date(x.date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(40, 44, 70);
+    doc.text('Bali, ' + d, W - 14, 118, { align: 'right' }); doc.setDrawColor(150, 155, 190); doc.line(W - 70, 136, W - 14, 136);
+    doc.setFontSize(9); doc.setTextColor(110, 116, 150); doc.text('Penerima / Received by', W - 14, 141, { align: 'right' });
+    return doc.output('blob');
+  }
+
+  // ---------- notes and scores: CATATAN <NAME>.xlsx ----------
+  const noteFile = n => 'CATATAN ' + n + '.xlsx';
+  let notes = [], ntScoreV = 0;
+  function drawStars() {
+    $('ntScore').innerHTML = [1, 2, 3, 4, 5].map(i => '<button type="button" role="radio" aria-checked="' + (i === ntScoreV) + '" aria-label="' + i + ' of 5" class="' + (i <= ntScoreV ? 'on' : '') + '" data-s="' + i + '">&#9733;</button>').join('');
+    $('ntScore').querySelectorAll('button').forEach(b => b.onclick = () => { ntScoreV = ntScoreV === +b.dataset.s ? 0 : +b.dataset.s; drawStars(); });
+  }
+  drawStars();
+  async function loadNotes() {
+    notes = [];
+    try {
+      const wb = XLSX.read(await (await (await chosen.getFileHandle(noteFile(chosen.name))).getFile()).arrayBuffer(), { type: 'array' });
+      XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).slice(1).forEach(r => { if (r[0] || r[3]) notes.push({ date: isoOf(String(r[0])) || String(r[0]), step: String(r[1] || ''), score: parseInt(r[2], 10) || 0, text: String(r[3] || '') }); });
+    } catch (e) { }
+    renderNotes();
+  }
+  function avgScore() { const s = notes.filter(n => n.score); return s.length ? s.reduce((a, n) => a + n.score, 0) / s.length : 0; }
+  function renderNotes() {
+    $('ntList').innerHTML = notes.length ? notes.map(n => '<li><span class="sev info"></span><span class="what"><b>' + esc(n.step) + ', ' + dmy(n.date) + (n.score ? ' <span class="stars-txt" aria-label="' + n.score + ' of 5">' + '&#9733;'.repeat(n.score) + '</span>' : '') + '</b><span>' + esc(n.text) + '</span></span></li>').reverse().join('') : '<li class="empty">No notes yet.</li>';
+    const a = avgScore(), sub = $('pSub'), base = sub.textContent.replace(/, average score [\d.]+ of 5$/, '');
+    sub.textContent = base + (a ? ', average score ' + a.toFixed(1) + ' of 5' : '');
+  }
+  $('ntSave').onclick = async () => {
+    if (!chosen || !(await ensurePermission())) return;
+    const text = $('ntText').value.trim();
+    if (!text && !ntScoreV) { show('noteMsg', 'warn', 'Write a note or pick a score first.'); return; }
+    const list = notes.concat([{ date: todayIso(), step: $('ntStep').value, score: ntScoreV, text }]);
+    const ws = XLSX.utils.aoa_to_sheet([['Tanggal / Date', 'Tahap / Step', 'Nilai / Score (1-5)', 'Catatan / Note'], ...list.map(n => [dmy(n.date), n.step, n.score || '', n.text])]);
+    ws['!cols'] = [12, 18, 16, 80].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CATATAN');
+    try {
+      await writeFile(chosen, noteFile(chosen.name), XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+      notes = list; ntScoreV = 0; drawStars(); $('ntText').value = ''; renderNotes(); await listFiles();
+      show('noteMsg', 'good', 'Saved the note in <b>' + esc(noteFile(chosen.name)) + '</b>.');
+    } catch (e) { show('noteMsg', 'bad', 'Saving the note stopped: ' + esc(e.message || e) + '. If the notes file is open in Excel, close it and try again.'); }
+  };
+
+  // ---------- share: show what is ticked ----------
+  function updTicked() {
+    const f = ticked();
+    $('shTicked').innerHTML = f.length ? '<b>' + f.length + ' file' + (f.length > 1 ? 's' : '') + ' ticked:</b> ' + f.map(h => esc(h.name)).join(', ') : 'No files ticked yet. Tick them on the Documents tab, or press Tick all files.';
+  }
+  $('shAll').onclick = () => { $('selAll').checked = true; $('selAll').onchange(); };
+  $('shPick').onclick = () => goPane('docs');
+
+  // ---------- add documents, also by drag and drop ----------
+  const GUESS = [['PASPOR', /PASPOR|PASSPORT/], ['KTP', /\bKTP\b/], ['KK', /\bKK\b|KARTU KELUARGA/], ['CV', /\bCV\b|RESUME|CURRICULUM/], ['IJAZAH', /IJAZAH|DIPLOMA/],
+    ['AKTA LAHIR', /AKTA|BIRTH/], ['SURAT IJIN ORANG TUA', /\bIJIN\b|\bIZIN\b|PARENT/], ['SERTIFIKAT', /SERTIFIKAT|CERTIFICATE|SERTIFICATE/], ['MEDICAL', /MEDICAL|\bMCU\b/],
+    ['SKCK', /SKCK|POLICE/], ['VISA', /\bVISA\b/], ['KONTRAK', /KONTRAK|CONTRACT/], ['TIKET', /TIKET|TICKET/], ['FOTO', /FOTO|PHOTO/]];
+  function guessType(fname) { const u = fname.replace(/\.[a-z0-9]+$/i, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' '); const g = GUESS.find(([, re]) => re.test(u)); return g ? g[0] : ''; }
+  async function addFiles(files, guess) {
+    if (!chosen || !(await ensurePermission())) return;
+    try {
+      const out = [];
+      for (const f of files) {
+        const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [, 'dat'])[1].toLowerCase();
+        const type = (guess && guessType(f.name)) || $('docType').value;
+        const n = await freeName(chosen, type + ' ' + chosen.name, ext); await writeFile(chosen, n, f); out.push(n);
+      }
+      show('addMsg', 'good', 'Added ' + out.map(esc).join(', ') + '.'); await listFiles(); writeMessage();
+    } catch (err) { show('addMsg', 'bad', 'Adding stopped: ' + esc(err.message || err)); }
+  }
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', e => e.preventDefault());
+  let dragDepth = 0;
+  const cs = $('candSheet'), hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  cs.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $('dropWho').textContent = chosen ? 'into ' + chosen.name : 'Pick a candidate first'; $('dropzone').classList.remove('hide'); });
+  cs.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('dropzone').classList.add('hide'); });
+  cs.addEventListener('drop', async e => {
+    e.preventDefault(); dragDepth = 0; $('dropzone').classList.add('hide');
+    const files = [...(e.dataTransfer.files || [])]; if (!files.length) return;
+    if (!chosen) { toast('bad', 'Pick a candidate on the left first, then drop the files.'); return; }
+    goPane('docs'); await addFiles(files, true);
+  });
+
+  // ---------- dashboard: payments and destinations filter ----------
+  function renderMoney(all) {
+    const by = {}; let late = 0, loans = 0, plans = 0;
+    all.forEach(([n, e]) => {
+      if (!e.pay || !e.pay.total || stageOf(e) === 'Cancelled') return;
+      plans++; const s = payState(e.pay), c = e.pay.cur;
+      by[c] = by[c] || { fee: 0, paid: 0, owed: 0, late: 0 };
+      by[c].fee += e.pay.total; by[c].paid += s.paid; by[c].owed += s.owed; by[c].late += s.overdue;
+      if (s.overdue > 0) late++;
+      if (e.pay.plan === 'loan' && ['Applying', 'Approved'].includes(e.pay.loanStatus)) loans++;
+    });
+    if (!plans) { $('money').innerHTML = '<span class="empty">No payment plans yet. Add one on a candidate\'s Payments tab.</span>'; return; }
+    $('money').innerHTML = Object.keys(by).map(c => '<div class="money-row"><span>Collected</span><b>' + money(by[c].paid, c) + ' of ' + money(by[c].fee, c) + '</b></div>' +
+      '<div class="money-row"><span>Still owed</span><b>' + money(by[c].owed, c) + '</b></div>' + (by[c].late ? '<div class="money-row"><span>Late</span><b style="color:var(--bad)">' + money(by[c].late, c) + '</b></div>' : '')).join('') +
+      '<div class="money-row"><span>Candidates with a late payment</span><b>' + late + '</b></div><div class="money-row"><span>Bank loans still waiting</span><b>' + loans + '</b></div>';
+  }
+  function fillCountries(all) {
+    const sel = $('countryFilter'), cur = sel.value, set = new Set();
+    all.forEach(([n, e]) => { const c = (e.r.country || '').trim().toUpperCase(); if (c) set.add(c); });
+    sel.innerHTML = '<option value="">All destinations</option>' + [...set].sort().map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+    if ([...set].includes(cur)) sel.value = cur;
+  }
+
+  // ---------- Excel list for clients ----------
+  $('exportList').onclick = async () => {
+    if (!root) { show('listMsg', 'warn', 'Choose the OneDrive folder first, at the top right.'); return; }
+    if (!(await ensurePermission())) return;
+    if (!indexed) await buildIndex(true);
+    const list = filtered().filter(n => index.get(n) && index.get(n).hasData);
+    if (!list.length) { show('listMsg', 'warn', 'No candidates with app data match the filters. Change the stage or destination, or use Edit details on older folders first.'); return; }
+    const head = ['No', 'Name', 'Age', 'Sex', 'Nationality', 'Stage', 'Destination', 'Skills', 'Experience', 'Languages', 'Height (cm)', 'Weight (kg)', 'Passport valid until'];
+    const rowsOut = list.map((n, i) => { const r = index.get(n).r; return [i + 1, n, ageOf(r.dob), r.sex === 'F' ? 'Female' : r.sex === 'M' ? 'Male' : r.sex, r.nat, r.status || 'New', r.country, r.skills, r.xp, r.lang, r.height, r.weight, dmy(r.exp)]; });
+    const ws = XLSX.utils.aoa_to_sheet([head, ...rowsOut]); ws['!cols'] = [5, 30, 6, 8, 12, 14, 14, 34, 28, 24, 11, 11, 16].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CANDIDATES');
+    const st = $('stageFilter').value, c = $('countryFilter').value;
+    const label = [st && st !== '__none' ? st.toUpperCase() : '', c].filter(Boolean).join(' ') || 'ALL';
+    try {
+      const n = await freeName(root, '_LIST ' + label + ' ' + dmy(todayIso()).replace(/\//g, '-'), 'xlsx');
+      await writeFile(root, n, XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
+      show('listMsg', 'good', 'Saved <b>' + esc(n) + '</b> with ' + list.length + ' candidate' + (list.length > 1 ? 's' : '') + ' in your CV &amp; DATA KANDIDAT folder. Attach it to an email or WhatsApp like any file.');
+    } catch (e) { show('listMsg', 'bad', 'The list could not be saved: ' + esc(e.message || e)); }
+  };
+
+  // ---------- quick search (Ctrl+K) ----------
+  let qsItems = [], qsAt = 0;
+  async function qsOpen() {
+    $('qs').classList.remove('hide'); $('qsInput').value = ''; $('qsInput').focus();
+    if (root && !indexed) { $('qsList').innerHTML = '<li class="empty">Reading the folders...</li>'; await loadPeople(); }
+    qsRender();
+  }
+  function qsClose() { $('qs').classList.add('hide'); }
+  function qsRender() {
+    const q = $('qsInput').value.trim().toUpperCase(), qd = q.replace(/\D/g, '');
+    if (!root) { $('qsList').innerHTML = '<li class="empty">Choose the OneDrive folder first, at the top right.</li>'; qsItems = []; return; }
+    qsItems = people.filter(n => {
+      if (!q) return true; const e = index.get(n), r = e ? e.r : {};
+      return n.toUpperCase().includes(q) || (r.pno || '').toUpperCase().includes(q) || (r.country || '').toUpperCase().includes(q) || (qd.length >= 4 && (r.phone || '').replace(/\D/g, '').includes(qd));
+    }).slice(0, 12);
+    qsAt = Math.min(qsAt, Math.max(0, qsItems.length - 1));
+    $('qsList').innerHTML = qsItems.length ? qsItems.map((n, i) => { const e = index.get(n), r = e ? e.r : {}; const sub = [e && stageOf(e), r.country].filter(Boolean).join(', ');
+      return '<li role="option" aria-selected="' + (i === qsAt) + '" data-i="' + i + '"><span class="nm">' + esc(n) + '</span><span class="sub">' + esc(sub) + '</span></li>'; }).join('') : '<li class="empty">No candidate matches.</li>';
+    $('qsList').querySelectorAll('li[data-i]').forEach(li => { li.onclick = () => qsGo(+li.dataset.i); li.onmousemove = () => { if (qsAt !== +li.dataset.i) { qsAt = +li.dataset.i; qsRender(); } }; });
+  }
+  async function qsGo(i) { const n = qsItems[i]; if (!n) return; qsClose(); goTab('people'); await choose(n); goPane('overview'); }
+  $('qsInput').oninput = () => { qsAt = 0; qsRender(); };
+  $('qsInput').onkeydown = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); qsAt = Math.min(qsItems.length - 1, qsAt + 1); qsRender(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); qsAt = Math.max(0, qsAt - 1); qsRender(); }
+    else if (e.key === 'Enter') { e.preventDefault(); qsGo(qsAt); }
+    else if (e.key === 'Escape') qsClose();
+  };
+  $('qs').onclick = e => { if (e.target === $('qs')) qsClose(); };
+  $('qsOpen').onclick = qsOpen;
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(), typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName);
+    if ((e.ctrlKey || e.metaKey) && k === 'k') { e.preventDefault(); qsOpen(); }
+    else if (k === '/' && !typing && $('qs').classList.contains('hide')) { e.preventDefault(); qsOpen(); }
+    else if (k === 'escape' && !$('qs').classList.contains('hide')) qsClose();
+    else if ((e.ctrlKey || e.metaKey) && k === 's' && !$('tab-new').classList.contains('hide')) { e.preventDefault(); $('saveBtn').click(); }
+  });
+
+  // Light or dark look
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('bm-theme', t); } catch (e) { }
+    $('themeLbl').textContent = t === 'light' ? 'Dark' : 'Light';
+  }
+  setTheme(localStorage.getItem('bm-theme') === 'light' ? 'light' : 'dark');
+  $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  // ================= Indonesian / English switch =================
+  // The page is written in English. With Indonesian on, text is swapped on screen only;
+  // file names, Excel sheets and PDFs stay exactly the same.
+  const ID = {
+    'Candidate passports and documents, straight to OneDrive': 'Paspor dan dokumen kandidat, langsung ke OneDrive',
+    'Dashboard': 'Dashboard', 'New candidate': 'Kandidat baru', 'Candidates': 'Kandidat', 'How it works': 'Cara pakai', 'Search': 'Cari',
+    'No folder chosen yet': 'Belum ada folder dipilih', 'Choose OneDrive folder': 'Pilih folder OneDrive', 'Change folder': 'Ganti folder',
+    "This browser can't save into folders. Open this file in Microsoft Edge or Google Chrome on your PC.": 'Browser ini tidak bisa menyimpan ke folder. Buka file ini di Microsoft Edge atau Google Chrome di PC Anda.',
+    'Start by choosing your': 'Mulai dengan memilih folder', 'Your candidates': 'Kandidat Anda',
+    'Choose the OneDrive folder to see where everyone stands.': 'Pilih folder OneDrive untuk melihat posisi setiap kandidat.',
+    'Refresh': 'Muat ulang', 'Saving into': 'Menyimpan ke', 'Not in the app yet': 'Belum di aplikasi', 'On hold: ': 'Ditunda: ', 'Add a candidate': 'Tambah kandidat', 'Needs you': 'Perlu tindakan',
+    'Passports, flights, payments and missing documents, most urgent first.': 'Paspor, penerbangan, pembayaran dan dokumen kurang, yang paling mendesak di atas.',
+    'Nothing to show yet.': 'Belum ada yang perlu ditampilkan.', 'Flying soon': 'Segera terbang', 'Flight dates in the next 30 days.': 'Tanggal terbang dalam 30 hari ke depan.',
+    'No flights in the next 30 days.': 'Tidak ada penerbangan dalam 30 hari ke depan.', 'Payments': 'Pembayaran',
+    "No payment plans yet. Add one on a candidate's Payments tab.": 'Belum ada rencana bayar. Tambahkan di tab Pembayaran kandidat.',
+    'Destinations': 'Negara tujuan', 'No destinations yet.': 'Belum ada negara tujuan.',
+    'Passport': 'Paspor', 'Candidate photo': 'Foto kandidat', 'Scan the passport photo page': 'Scan halaman foto paspor',
+    'Drop a scan here, paste it with Ctrl+V, or use the buttons below. JPG, PNG and PDF all work.': 'Lepas scan di sini, tempel dengan Ctrl+V, atau pakai tombol di bawah. JPG, PNG dan PDF bisa.',
+    'Choose file': 'Pilih file', 'Scan': 'Scan', 'From scanner': 'Dari scanner', 'Use camera': 'Pakai kamera', 'Take photo': 'Ambil foto',
+    'Read passport': 'Baca paspor', 'Remove this scan': 'Hapus scan ini', 'Save scans as': 'Simpan scan sebagai', 'Image (JPG)': 'Gambar (JPG)',
+    'The app reads the two lines of code at the bottom of the photo page, right here on your PC. Scans go only into your OneDrive folder.': 'Aplikasi membaca dua baris kode di bawah halaman foto, langsung di PC Anda. Scan hanya masuk ke folder OneDrive Anda.',
+    'No photo yet': 'Belum ada foto', 'Scan a passport to fill in the details.': 'Scan paspor untuk mengisi data.',
+    'Full name, used for the folder name': 'Nama lengkap, dipakai untuk nama folder', 'Surname': 'Nama keluarga', 'Given names': 'Nama depan',
+    'Sex': 'Jenis kelamin', 'Female': 'Perempuan', 'Male': 'Laki-laki', 'Nationality': 'Kewarganegaraan', 'Date of birth': 'Tanggal lahir',
+    'Place of birth': 'Tempat lahir', 'Passport number': 'Nomor paspor', 'Valid until': 'Berlaku sampai', 'Date of issue': 'Tanggal terbit',
+    'Issuing office': 'Kantor penerbit', 'Contact': 'Kontak', 'Phone or WhatsApp': 'HP atau WhatsApp', 'Religion': 'Agama',
+    'Marital status': 'Status pernikahan', 'Home address (alamat tempat tinggal)': 'Alamat tempat tinggal', 'Placement': 'Penempatan',
+    'Destination country': 'Negara tujuan', 'Company': 'Perusahaan', 'Sponsor': 'Sponsor', 'Flight date': 'Tanggal terbang',
+    'Contract start': 'Mulai kontrak', 'Contract length (months)': 'Lama kontrak (bulan)', 'Mandiri or ID': 'Mandiri atau ID', 'Stage': 'Tahap',
+    'Skills': 'Keahlian', 'Experience': 'Pengalaman', 'Languages': 'Bahasa', 'Height (cm)': 'Tinggi (cm)', 'Weight (kg)': 'Berat (kg)', 'Notes': 'Catatan',
+    'Single': 'Lajang', 'Married': 'Menikah', 'Divorced': 'Cerai', 'Widowed': 'Cerai mati',
+    'Save to OneDrive': 'Simpan ke OneDrive', 'Profile PDF': 'PDF profil', 'Employer profile': 'Profil untuk majikan', 'Print profile': 'Cetak profil',
+    'Share this candidate': 'Bagikan kandidat ini', 'Next candidate': 'Kandidat berikutnya', 'Find a candidate': 'Cari kandidat', 'All stages': 'Semua tahap',
+    'Destination': 'Tujuan', 'All destinations': 'Semua tujuan', 'Download list for clients': 'Unduh daftar untuk klien',
+    'Saves the candidates shown above as an Excel list in your OneDrive folder, ready to send to a spa. It leaves out passport numbers, addresses and phone numbers.': 'Menyimpan kandidat di atas sebagai daftar Excel di folder OneDrive, siap dikirim ke spa. Tanpa nomor paspor, alamat dan nomor HP.',
+    'No photo': 'Tanpa foto', 'Pick a candidate': 'Pilih kandidat', 'Their documents show here.': 'Dokumennya tampil di sini.',
+    'Overview': 'Ringkasan', 'Documents': 'Dokumen', 'Share': 'Kirim', 'Drop to add': 'Lepas untuk menambah', 'Save stage': 'Simpan tahap',
+    'Edit details': 'Ubah data', 'Document checklist': 'Daftar periksa dokumen', 'Pick a candidate to see which documents are in.': 'Pilih kandidat untuk melihat dokumen yang sudah ada.',
+    'Green is in the folder, red is needed now for this stage, and dashed ones come later. Press a red one to add it.': 'Hijau sudah ada, merah dibutuhkan sekarang untuk tahap ini, dan yang putus-putus nanti. Tekan yang merah untuk menambahkannya.',
+    'Documents in the folder': 'Dokumen di folder', 'Select all': 'Pilih semua', 'Print ticked files': 'Cetak file tercentang',
+    'No candidate picked yet.': 'Belum ada kandidat dipilih.', 'Add documents': 'Tambah dokumen', 'Document type': 'Jenis dokumen', 'Choose files': 'Pilih file',
+    'Scan with camera': 'Scan dengan kamera', 'Take photo and save': 'Ambil foto dan simpan', 'Close camera': 'Tutup kamera',
+    'You can also drag files from Explorer and drop them anywhere on this side. The app names each one from its file name, for example KTP or CV, or uses the type chosen above.': 'Anda juga bisa menyeret file dari Explorer ke sisi ini. Aplikasi memberi nama dari nama filenya, misalnya KTP atau CV, atau memakai jenis yang dipilih di atas.',
+    'Fee and how it is paid': 'Biaya dan cara bayar', 'Total fee': 'Biaya total', 'Currency': 'Mata uang', 'How it is paid': 'Cara bayar',
+    'Full payment': 'Lunas', 'Half now, half later': 'Setengah sekarang, setengah nanti', 'Instalments': 'Cicilan', 'Bank loan': 'Pinjaman bank',
+    'Salary deduction after departure': 'Potong gaji setelah berangkat', 'Due date': 'Jatuh tempo', 'Second half due': 'Setengah kedua jatuh tempo',
+    'Number of instalments': 'Jumlah cicilan', 'Number of months': 'Jumlah bulan', 'First half due': 'Setengah pertama jatuh tempo',
+    'First instalment due': 'Cicilan pertama jatuh tempo', 'First deduction': 'Potongan pertama', 'Bank': 'Bank', 'Loan amount': 'Jumlah pinjaman',
+    'Loan status': 'Status pinjaman', 'Applying': 'Diajukan', 'Approved': 'Disetujui', 'Paid out to us': 'Sudah cair ke kami', 'Paid out': 'Sudah cair', 'Rejected': 'Ditolak',
+    'Expected payout date': 'Perkiraan tanggal cair', "Candidate's own part due": 'Bagian kandidat jatuh tempo', "Candidate's own part": 'Bagian kandidat sendiri',
+    'Save payment plan': 'Simpan rencana bayar', 'Where it stands': 'Posisi saat ini', 'Set the fee and press Save payment plan.': 'Isi biaya lalu tekan Simpan rencana bayar.',
+    'Record a payment': 'Catat pembayaran', 'Date': 'Tanggal', 'Amount': 'Jumlah', 'Paid by': 'Dibayar oleh', 'Candidate': 'Kandidat', 'Family': 'Keluarga',
+    'Employer': 'Majikan', 'Other': 'Lainnya', 'Method': 'Cara', 'Bank transfer': 'Transfer bank', 'Cash': 'Tunai', 'Card': 'Kartu', 'Salary deduction': 'Potong gaji',
+    'Note': 'Catatan', 'Make a receipt (kwitansi) PDF': 'Buat PDF kwitansi', 'Record payment': 'Catat pembayaran', 'Attach transfer proof': 'Lampirkan bukti transfer',
+    'Payment history': 'Riwayat pembayaran', 'No payments recorded yet.': 'Belum ada pembayaran tercatat.', 'Add a note': 'Tambah catatan', 'Step': 'Tahap',
+    'Interview': 'Wawancara', 'Training': 'Pelatihan', 'Trial treatment': 'Uji pijat', 'Medical check': 'Medical', 'Score': 'Nilai', 'Save note': 'Simpan catatan',
+    'Notes so far': 'Catatan sejauh ini', 'No notes yet.': 'Belum ada catatan.', 'Profile for employers': 'Profil untuk majikan',
+    'A one-page CV with the photo, age, height, languages, experience and skills. It leaves out the passport number, address and phone.': 'CV satu halaman dengan foto, umur, tinggi, bahasa, pengalaman dan keahlian. Tanpa nomor paspor, alamat dan nomor HP.',
+    'Your company name on the profile': 'Nama perusahaan Anda di profil', 'Make employer profile': 'Buat profil majikan', 'Email to': 'Email ke',
+    'WhatsApp number': 'Nomor WhatsApp', 'Include the passport number in the message': 'Sertakan nomor paspor di pesan', 'Message': 'Pesan',
+    'No files ticked yet.': 'Belum ada file dicentang.', 'Tick all files': 'Centang semua file', 'Choose files on Documents': 'Pilih file di Dokumen',
+    'Share ticked files': 'Kirim file tercentang', 'Open email draft': 'Buka draf email', 'Open WhatsApp chat': 'Buka chat WhatsApp',
+    'Share ticked files opens the Windows share window, where you can pick Outlook, Mail or WhatsApp with the files attached. The email and WhatsApp buttons open a draft with the message only; nothing is sent until you press send there.': 'Kirim file tercentang membuka jendela berbagi Windows, tempat Anda memilih Outlook, Mail atau WhatsApp dengan file terlampir. Tombol email dan WhatsApp membuka draf berisi pesan saja; tidak ada yang terkirim sampai Anda menekan kirim di sana.',
+    'Find a candidate (Ctrl+K)': 'Cari kandidat (Ctrl+K)', 'Language': 'Bahasa', 'Candidates at each stage': 'Kandidat di setiap tahap', 'What are you scanning': 'Apa yang di-scan',
+    'Picks up the newest scan from the folder your scanner saves to': 'Mengambil scan terbaru dari folder scanner', 'Rotate left': 'Putar kiri', 'Rotate right': 'Putar kanan',
+    'Passport code read': 'Kode paspor terbaca', 'Type part of the name': 'Ketik sebagian nama', 'Candidate sections': 'Bagian kandidat',
+    'For example, first half or March instalment': 'Misalnya setengah pertama atau cicilan Maret', 'How it went, strengths, what to work on': 'Hasilnya, kelebihan, yang perlu diperbaiki',
+    'For example, your agency\'s name': 'Misalnya nama agensi Anda',
+    // stages, shown only on screen
+    'New': 'Baru', 'Documents ': 'Dokumen', 'Visa process': 'Proses visa', 'Ready to fly': 'Siap terbang', 'Departed': 'Berangkat', 'Working': 'Bekerja',
+    'On hold': 'Ditunda', 'On hold:': 'Ditunda:', 'Cancelled:': 'Batal:', 'Light': 'Terang', 'Dark': 'Gelap', 'Switch between bright dark and light': 'Ganti tampilan gelap atau terang', 'Cancelled': 'Batal', 'No stage': 'Tanpa tahap',
+    // words made by the app as it runs
+    'Paid': 'Lunas', 'Paid so far': 'Sudah dibayar', 'Still owed': 'Sisa', 'Late': 'Terlambat', 'Next payment': 'Pembayaran berikutnya', 'All paid': 'Semua lunas', 'Due soon': 'Segera jatuh tempo',
+    'Open': 'Buka', 'Not paid yet': 'Belum dibayar', 'Photo': 'Foto', 'Certificates': 'Sertifikat', 'Contract': 'Kontrak', 'Ticket': 'Tiket', 'visa': 'visa', 'ticket': 'tiket', 'Nothing urgent right now': 'Tidak ada yang mendesak saat ini', 'Nothing urgent right now.': 'Tidak ada yang mendesak saat ini.', 'Part paid': 'Dibayar sebagian', 'Print receipt': 'Cetak kwitansi', 'Remove': 'Hapus', 'Collected': 'Terkumpul', 'No date': 'Tanpa tanggal',
+    'Candidates with a late payment': 'Kandidat dengan pembayaran terlambat', 'Bank loans still waiting': 'Pinjaman bank masih menunggu', 'Full payment ': 'Lunas',
+    'First half': 'Setengah pertama', 'Second half': 'Setengah kedua', 'Bank loan payout': 'Pencairan pinjaman bank', 'Open file': 'Buka file',
+    'No candidate matches.': 'Tidak ada kandidat yang cocok.', 'Reading the folders...': 'Membaca folder...', 'Choose the OneDrive folder first, at the top right.': 'Pilih folder OneDrive dulu, di kanan atas.',
+    'No payment plan yet. Fill in the fee and how it is paid, then press Save payment plan.': 'Belum ada rencana bayar. Isi biaya dan cara bayar, lalu tekan Simpan rencana bayar.',
+    'Pick a candidate first': 'Pilih kandidat dulu', 'Save': 'Simpan', 'Cancel': 'Batal', 'Close': 'Tutup', 'Edit': 'Ubah', 'Delete': 'Hapus',
+    'Reading the passport...': 'Membaca paspor...', 'Saving...': 'Menyimpan...',
+  };
+  const ID_RE = [
+    [/^Payment of (.+) was due on (.+)$/, 'Pembayaran $1 jatuh tempo $2'],
+    [/^Payment of (.+) due today$/, 'Pembayaran $1 jatuh tempo hari ini'],
+    [/^Payment of (.+) due tomorrow$/, 'Pembayaran $1 jatuh tempo besok'],
+    [/^Payment of (.+) due on (.+)$/, 'Pembayaran $1 jatuh tempo $2'],
+    [/^Bank loan rejected, so another way to pay is needed$/, 'Pinjaman bank ditolak, perlu cara bayar lain'],
+    [/^Due since (.+)$/, 'Jatuh tempo sejak $1'], [/^Due (.+)$/, 'Jatuh tempo $1'],
+    [/^Instalment (\d+) of (\d+)$/, 'Cicilan $1 dari $2'], [/^Salary deduction (\d+) of (\d+)$/, 'Potong gaji $1 dari $2'],
+    [/^Bank loan payout, (.+)$/, 'Pencairan pinjaman bank, $1'], [/^Loan status at (.+)$/, 'Status pinjaman di $1'],
+    [/^(.+) on (\d\d\/\d\d\/\d{4})$/, '$1, $2'],
+    [/^Passport expired on (.+)$/, 'Paspor habis pada $1'], [/^Passport runs out on (.+)$/, 'Paspor habis pada $1'],
+    [/^Contract ends on (.+), in (\d+) days?$/, 'Kontrak berakhir $1, dalam $2 hari'],
+    [/^(\d+) files? ticked:$/, '$1 file dicentang:'], [/^Missing: (.+)$/, 'Kurang: $1'],
+    [/, average score ([\d.]+) of 5$/, ', nilai rata-rata $1 dari 5'],
+    [/^(\d+) candidates?$/, '$1 kandidat'],
+    [/^(\d+) things? needs? you soon$/, '$1 hal perlu tindakan segera'],
+    [/^(\d+) older folders? (?:has|have) no app data yet$/, '$1 folder lama belum punya data aplikasi'],
+    [/^Passport runs out on (.+), less than 6 months away$/, 'Paspor habis pada $1, kurang dari 6 bulan lagi'],
+    [/^Flies (today|tomorrow|in (\d+) days?), no (.+) in the folder$/, (m, w, d, docs) => 'Terbang ' + (w === 'today' ? 'hari ini' : w === 'tomorrow' ? 'besok' : 'dalam ' + d + ' hari') + ', belum ada ' + trList(docs) + ' di folder'],
+    [/^Missing for (.+?): (.+)$/, (m, st, docs) => 'Kurang untuk tahap ' + (ID[st] || st) + ': ' + trList(docs)],
+    [/^(.+) is now at (.+)$/, '$1 sekarang di tahap $2'],
+    [/^(.+) of (.+) candidates$/, '$1 dari $2 kandidat'],
+    [/^(\d{2}\/\d{2}\/\d{4}) to (.+)$/, '$1 ke $2'],
+    [/^((?:Rp|[A-Z]{3}) [\d.,]+) of ((?:Rp|[A-Z]{3}) [\d.,]+)$/, '$1 dari $2'],
+  ];
+  function trList(s) { return s.split(', ').map(x => x.split(' or ').map(y => ID[y] || y).join(' atau ')).join(', '); }
+  let lang = localStorage.getItem('bm-lang') === 'id' ? 'id' : 'en';
+  const orig = new WeakMap();     // text node -> English text it had
+  const origAttr = new WeakMap(); // element -> { attr: English }
+  function tr(t) {
+    const lead = t.match(/^\s*/)[0], tail = t.match(/\s*$/)[0], core = t.trim();
+    if (!core) return t;
+    if (ID[core] !== undefined) return lead + ID[core] + tail;
+    const one = c => { if (ID[c] !== undefined) return ID[c]; for (const [re, rep] of ID_RE) if (re.test(c)) return c.replace(re, rep); return null; };
+    let r = one(core); if (r !== null) return lead + r + tail;
+    // longer messages: translate sentence by sentence, keep the ones that have no translation
+    const parts = core.split(/(?<=\.)\s+/); if (parts.length < 2 && !/\.$/.test(core)) return t;
+    let any = false;
+    const out = parts.map(p => { const dot = /\.$/.test(p), c = dot ? p.slice(0, -1) : p; const x = one(c); if (x === null) return p; any = true; return x + (dot ? '.' : ''); });
+    return any ? lead + out.join(' ') + tail : t;
+  }
+  const skip = n => { for (let e = n.nodeType === 1 ? n : n.parentElement; e; e = e.parentElement) { if (e.hasAttribute && (e.hasAttribute('data-noi18n') || /^(SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName))) return true; } return false; };
+  let busy = false;
+  function doText(n) {
+    if (skip(n)) return;
+    const cur = n.nodeValue;
+    let en = orig.get(n);
+    if (en === undefined || (cur !== en && cur !== tr(en))) { en = cur; orig.set(n, en); } // the app changed the text: remember the new English
+    const want = lang === 'id' ? tr(en) : en;
+    if (cur !== want) n.nodeValue = want;
+  }
+  function doAttrs(el) {
+    if (skip(el)) return;
+    let o = origAttr.get(el); if (!o) { o = {}; origAttr.set(el, o); }
+    for (const a of ['placeholder', 'title', 'aria-label']) {
+      if (!el.hasAttribute(a)) continue;
+      const cur = el.getAttribute(a);
+      if (o[a] === undefined || (cur !== o[a] && cur !== tr(o[a]))) o[a] = cur;
+      const want = lang === 'id' ? tr(o[a]) : o[a];
+      if (cur !== want) el.setAttribute(a, want);
+    }
+  }
+  function walk(root) {
+    if (root.nodeType === 3) return doText(root);
+    if (root.nodeType !== 1) return;
+    doAttrs(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? doText(n) : doAttrs(n);
+  }
+  const mo = new MutationObserver(list => {
+    if (busy) return; busy = true;
+    try { for (const m of list) { if (m.type === 'characterData') doText(m.target); else if (m.type === 'attributes') doAttrs(m.target); else m.addedNodes.forEach(walk); } }
+    finally { mo.takeRecords(); busy = false; }
+  });
+  function setLang(l) {
+    lang = l; localStorage.setItem('bm-lang', l); document.documentElement.lang = l;
+    $('langEn').setAttribute('aria-pressed', String(l === 'en')); $('langId').setAttribute('aria-pressed', String(l === 'id'));
+    busy = true; try { walk(document.body); } finally { mo.takeRecords(); busy = false; }
+  }
+  $('langEn').onclick = () => setLang('en');
+  $('langId').onclick = () => setLang('id');
+  mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+  setLang(lang);
+  window.__app = { scans, fill, record, choose, loadPeople, buildIndex, get index() { return index; } };
+})();
+</script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');</script>
+</body></html>
