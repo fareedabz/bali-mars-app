@@ -2309,7 +2309,7 @@
 </script>
 <script>
 (function () { // Install button: uses Edge's own install prompt, or shows the menu steps when Edge hasn't offered one
-  const btn = document.getElementById('installBtn'); if (!btn) return;
+  const btn = document.getElementById('installBtn'); if (!btn || window.baliMars) return; // the Windows program is already installed
   const inApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches;
   let ask = null;
   if (!inApp()) btn.hidden = false;
