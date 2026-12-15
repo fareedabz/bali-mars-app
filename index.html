@@ -70,6 +70,7 @@
   @media (max-width: 980px) { .layout { grid-template-columns:1fr; } .nav { margin-left:0; } }
 
   /* Buttons and fields */
+  #installBtn[hidden] { display:none; }
   .btn { font:500 14px var(--body); padding:9px 15px; border-radius:9px; border:1px solid var(--line); background:var(--surface-2); color:var(--ink); cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
   .btn:hover { border-color:var(--hover-line); }
   .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; box-shadow:0 0 0 1px rgba(118,124,255,.3), 0 6px 18px -8px rgba(90,97,255,.9); }
@@ -299,7 +300,7 @@
     <button role="tab" aria-selected="false" data-tab="people">Candidates</button>
     <button role="tab" aria-selected="false" data-tab="help">How it works</button>
   </nav>
-  <div class="tools"><button class="btn qs-btn" id="qsOpen" title="Find a candidate (Ctrl+K)"><span class="qs-ico" aria-hidden="true"></span><span>Search</span><kbd>Ctrl K</kbd></button><button class="btn theme-btn" id="themeBtn" title="Switch between bright dark and light"><span class="sun" aria-hidden="true"></span><span id="themeLbl">Light</span></button><div class="lang" role="group" aria-label="Language"><button id="langEn" aria-pressed="true">EN</button><button id="langId" aria-pressed="false">ID</button></div></div>
+  <div class="tools"><button class="btn qs-btn" id="qsOpen" title="Find a candidate (Ctrl+K)"><span class="qs-ico" aria-hidden="true"></span><span>Search</span><kbd>Ctrl K</kbd></button><button class="btn" id="installBtn" hidden title="Put Bali Mars App on this PC with its own window and Start menu icon">Install app</button><button class="btn theme-btn" id="themeBtn" title="Switch between bright dark and light"><span class="sun" aria-hidden="true"></span><span id="themeLbl">Light</span></button><div class="lang" role="group" aria-label="Language"><button id="langEn" aria-pressed="true">EN</button><button id="langId" aria-pressed="false">ID</button></div></div>
   <div class="folder"><span id="folderLabel">No folder chosen yet</span><button class="btn" id="pickFolder">Choose OneDrive folder</button></div>
 </header>
 
@@ -2209,7 +2210,7 @@
     'For example, your agency\'s name': 'Misalnya nama agensi Anda',
     // stages, shown only on screen
     'New': 'Baru', 'Documents ': 'Dokumen', 'Visa process': 'Proses visa', 'Ready to fly': 'Siap terbang', 'Departed': 'Berangkat', 'Working': 'Bekerja',
-    'On hold': 'Ditunda', 'On hold:': 'Ditunda:', 'Cancelled:': 'Batal:', 'Light': 'Terang', 'Dark': 'Gelap', 'Switch between bright dark and light': 'Ganti tampilan gelap atau terang', 'Cancelled': 'Batal', 'No stage': 'Tanpa tahap',
+    'On hold': 'Ditunda', 'On hold:': 'Ditunda:', 'Cancelled:': 'Batal:', 'Light': 'Terang', 'Install app': 'Pasang aplikasi', 'Put Bali Mars App on this PC with its own window and Start menu icon': 'Pasang Bali Mars App di PC ini dengan jendela dan ikon Start sendiri', 'Dark': 'Gelap', 'Switch between bright dark and light': 'Ganti tampilan gelap atau terang', 'Cancelled': 'Batal', 'No stage': 'Tanpa tahap',
     // words made by the app as it runs
     'Paid': 'Lunas', 'Paid so far': 'Sudah dibayar', 'Still owed': 'Sisa', 'Late': 'Terlambat', 'Next payment': 'Pembayaran berikutnya', 'All paid': 'Semua lunas', 'Due soon': 'Segera jatuh tempo',
     'Open': 'Buka', 'Not paid yet': 'Belum dibayar', 'Photo': 'Foto', 'Certificates': 'Sertifikat', 'Contract': 'Kontrak', 'Ticket': 'Tiket', 'visa': 'visa', 'ticket': 'tiket', 'Nothing urgent right now': 'Tidak ada yang mendesak saat ini', 'Nothing urgent right now.': 'Tidak ada yang mendesak saat ini.', 'Part paid': 'Dibayar sebagian', 'Print receipt': 'Cetak kwitansi', 'Remove': 'Hapus', 'Collected': 'Terkumpul', 'No date': 'Tanpa tanggal',
@@ -2304,6 +2305,26 @@
   mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
   setLang(lang);
   window.__app = { scans, fill, record, choose, loadPeople, buildIndex, get index() { return index; } };
+})();
+</script>
+<script>
+(function () { // Install button: uses Edge's own install prompt, or shows the menu steps when Edge hasn't offered one
+  const btn = document.getElementById('installBtn'); if (!btn) return;
+  const inApp = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches;
+  let ask = null;
+  if (!inApp()) btn.hidden = false;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; if (!inApp()) btn.hidden = false; });
+  addEventListener('appinstalled', () => { btn.hidden = true; ask = null; });
+  btn.onclick = async () => {
+    if (ask) { ask.prompt(); const r = await ask.userChoice; if (r && r.outcome === 'accepted') btn.hidden = true; ask = null; return; }
+    const id = localStorage.getItem('bm-lang') === 'id';
+    const edge = /Edg\//.test(navigator.userAgent);
+    alert(id
+      ? (edge ? 'Untuk memasang: tekan menu … di kanan atas Edge, pilih Aplikasi, lalu Pasang situs ini sebagai aplikasi, lalu Pasang.\n\nJika pilihan itu tidak ada, aplikasi mungkin sudah terpasang: cari "Bali Mars App" di menu Start.'
+              : 'Buka alamat ini di Microsoft Edge untuk memasang aplikasi: ' + location.href)
+      : (edge ? 'To install: press the … menu at the top right of Edge, choose Apps, then Install this site as an app, then Install.\n\nIf that option is missing, the app may already be installed: look for "Bali Mars App" in the Start menu.'
+              : 'Open this address in Microsoft Edge to install the app: ' + location.href));
+  };
 })();
 </script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js');</script>

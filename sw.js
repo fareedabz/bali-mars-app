@@ -1,6 +1,6 @@
 // Bali Mars App: keeps the app's own files on the PC so it opens fast and works offline.
 // Candidate data is never sent anywhere; it stays in the OneDrive folder the user picks.
-const V = 'bma-v6';
+const V = 'bma-v7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'lib/tesseract.min.js', 'lib/xlsx.full.min.js', 'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/jspdf.umd.min.js',
   'lib/worker.min.js', 'lib/lang/eng.traineddata.gz', 'lib/core/tesseract-core-lstm.wasm.js', 'lib/core/tesseract-core-simd-lstm.wasm.js'];
